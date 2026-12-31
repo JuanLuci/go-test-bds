@@ -225,8 +225,9 @@ bin/gotestbds env down --name agent-1
 ```
 
 `up` prints JSON with the ports, the log paths and `controlAddress`, the base URL
-of the instruction API described above. `exec` types one line into the server
-console; the answer appears in `logs.bds`. `down` stops only what that
+of the instruction API described above. `exec` runs one server command and prints
+the lines it produced, plus a `cursor`: the byte in `logs.bds` where they end, and
+where to look for what a script prints later. `down` stops only what that
 environment started and deletes its folder, or keeps the world and logs with
 `--keep`.
 

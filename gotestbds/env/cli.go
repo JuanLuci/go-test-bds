@@ -18,7 +18,7 @@ const usage = `usage: gotestbds env <command> [flags]
 
   up    --name <id> [--pack <path>]...   start a server, a fresh world and a bot
   list                                   show every environment
-  exec  --name <id> <console command>    type one line into the server console
+  exec  --name <id> <console command>    run a server command and print the answer
   down  --name <id> [--keep]             stop the environment and delete it
 
 Results are JSON on stdout. Errors are {"error": "..."} on stderr with exit code 1.
@@ -107,7 +107,7 @@ func run(args []string, stderr io.Writer) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return nil, m.Exec(ctx, *name, strings.Join(set.Args(), " "))
+		return m.Exec(ctx, *name, strings.Join(set.Args(), " "))
 	case "down":
 		name := set.String("name", "", "environment name")
 		keep := set.Bool("keep", false, "keep the folder with the world and logs")

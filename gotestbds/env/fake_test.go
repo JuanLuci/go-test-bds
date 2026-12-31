@@ -113,7 +113,8 @@ func writeLevelDat(world string) error {
 	return os.WriteFile(filepath.Join(world, "level.dat"), append(raw, body...), 0o644)
 }
 
-// fakeBot joins and serves GET /bots like the real one.
+// fakeBot joins and serves the control API like the real one. Instructions
+// succeed and return what they were given, except those it is told to fail.
 func fakeBot() int {
 	args := map[string]string{}
 	for i := 1; i+1 < len(os.Args); i += 2 {
@@ -131,6 +132,22 @@ func fakeBot() int {
 	fmt.Fprintln(conn, args["--name"])
 	http.HandleFunc("GET /bots", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"bots": []map[string]any{{"name": args["--name"], "online": true}}})
+	})
+	http.HandleFunc("POST /bots/"+args["--name"]+"/instruction", func(w http.ResponseWriter, r *http.Request) {
+		var given map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&given)
+		answer := map[string]any{"status": "success", "data": given}
+		switch given["name"] {
+		case "disconnect":
+			os.Exit(4)
+		case "placeBlock":
+			answer = map[string]any{"status": "error", "message": "main hand is empty"}
+		case "waitForForm":
+			answer = map[string]any{"status": "timeout", "message": "timed out waiting for form"}
+		case "screenshot":
+			answer = map[string]any{"status": "error", "message": "viewer: no subscriber attached"}
+		}
+		_ = json.NewEncoder(w).Encode(answer)
 	})
 	fmt.Println(http.ListenAndServe(args["--control"], nil))
 	return 1

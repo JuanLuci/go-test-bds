@@ -181,3 +181,8 @@
   signal on Linux, a kill-on-close job on Windows). Only files BDS never writes
   may be hard-linked from the shared download, and on Windows not the executable:
   no link to a running program can be deleted there.
+- BDS works through its console in order and answers an unknown command by quoting
+  it. `env exec` relies on both: it types a command that does not exist after the
+  real one, and what was logged before that answer is the real one's output. Those
+  marker lines never reach `logs.bds`. A script's answer to `scriptevent` comes later
+  than the command's own.

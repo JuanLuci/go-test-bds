@@ -189,7 +189,7 @@ func TestFourEnvironmentsAtOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = res.Body.Close()
-		if err := s.Exec(t.Context(), info.Name, "say only-"+info.Name); err != nil {
+		if _, err := s.Exec(t.Context(), info.Name, "say only-"+info.Name); err != nil {
 			t.Fatal(err)
 		}
 	}

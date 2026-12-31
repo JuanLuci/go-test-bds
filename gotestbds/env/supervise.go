@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/subtle"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -39,7 +40,11 @@ type supervisor struct {
 	mu    sync.Mutex
 	state *state
 	bds   *child
+	watch *lineWatch
 	stdin io.WriteCloser
+
+	// execMu keeps the answers of console commands apart.
+	execMu sync.Mutex
 
 	// stop ends the environment. Safe to call more than once.
 	stop context.CancelFunc
@@ -207,10 +212,11 @@ func (sv *supervisor) startBDS(logPath string, patterns ...*regexp.Regexp) (*chi
 	}
 	go func() {
 		<-bds.done
+		watch.flush()
 		_ = file.Close()
 	}()
 	sv.mu.Lock()
-	sv.bds, sv.stdin = bds, stdin
+	sv.bds, sv.watch, sv.stdin = bds, watch, stdin
 	sv.mu.Unlock()
 	return bds, watch, sv.update(func(s *state) { s.BDS = bds.id })
 }
@@ -285,9 +291,12 @@ func (sv *supervisor) console() http.Handler {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		if err := sv.command(string(body)); err != nil {
+		result, err := sv.command(string(body))
+		if err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)
+			return
 		}
+		_ = json.NewEncoder(w).Encode(result)
 	})
 	mux.HandleFunc("POST /stop", func(http.ResponseWriter, *http.Request) { sv.stop() })
 	token := []byte(sv.state.ConsoleToken)
@@ -300,39 +309,28 @@ func (sv *supervisor) console() http.Handler {
 	})
 }
 
-func (sv *supervisor) command(line string) error {
-	if err := checkCommand(line); err != nil {
-		return err
-	}
-	sv.mu.Lock()
-	defer sv.mu.Unlock()
-	if sv.stdin == nil || sv.state.Info.Status != StatusRunning {
-		return errors.New("the server is not running")
-	}
-	_, err := io.WriteString(sv.stdin, line+"\n")
-	return err
-}
-
-// checkCommand keeps one call to one console line.
-func checkCommand(line string) error {
-	if strings.TrimSpace(line) == "" || strings.ContainsAny(line, "\r\n") {
-		return errors.New("want exactly one line of console input")
-	}
-	return nil
-}
-
-// lineWatch writes output through to a file and notes which patterns appeared.
+// lineWatch writes output through to a file, line by line, and notes which
+// patterns appeared. Lines that only answer an end marker are left out.
 type lineWatch struct {
 	out io.Writer
 
 	mu      sync.Mutex
 	partial []byte
+	// written is the length of the file.
+	written int64
 	seen    map[*regexp.Regexp]chan struct{}
 	matched map[*regexp.Regexp]bool
+	// markers receive the length of the file at the moment they appear.
+	markers map[string]chan int64
 }
 
 func newLineWatch(out io.Writer, patterns ...*regexp.Regexp) *lineWatch {
-	w := &lineWatch{out: out, seen: map[*regexp.Regexp]chan struct{}{}, matched: map[*regexp.Regexp]bool{}}
+	w := &lineWatch{
+		out:     out,
+		seen:    map[*regexp.Regexp]chan struct{}{},
+		matched: map[*regexp.Regexp]bool{},
+		markers: map[string]chan int64{},
+	}
 	for _, p := range patterns {
 		w.seen[p] = make(chan struct{})
 	}
@@ -346,18 +344,61 @@ func (w *lineWatch) Write(p []byte) (int, error) {
 	for {
 		end := bytes.IndexByte(w.partial, '\n')
 		if end < 0 {
-			break
+			return len(p), nil
 		}
-		line := w.partial[:end]
-		for pattern, seen := range w.seen {
-			if !w.matched[pattern] && pattern.Match(line) {
-				w.matched[pattern] = true
-				close(seen)
-			}
+		if err := w.line(w.partial[:end+1]); err != nil {
+			return 0, err
 		}
 		w.partial = w.partial[end+1:]
 	}
-	return w.out.Write(p)
+}
+
+func (w *lineWatch) line(line []byte) error {
+	if bytes.Contains(line, []byte(endMarker)) {
+		for marker, answered := range w.markers {
+			if bytes.Contains(line, []byte(marker)) {
+				answered <- w.written
+				delete(w.markers, marker)
+			}
+		}
+		return nil
+	}
+	for pattern, seen := range w.seen {
+		if !w.matched[pattern] && pattern.Match(line) {
+			w.matched[pattern] = true
+			close(seen)
+		}
+	}
+	n, err := w.out.Write(line)
+	w.written += int64(n)
+	return err
+}
+
+// flush writes what the server left without a line break, such as the last
+// words of a crash.
+func (w *lineWatch) flush() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if len(w.partial) > 0 {
+		_ = w.line(w.partial)
+		w.partial = nil
+	}
+}
+
+// expect returns the current length of the file, and a channel that receives it
+// again once marker appears in the output.
+func (w *lineWatch) expect(marker string) (int64, <-chan int64) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	answered := make(chan int64, 1)
+	w.markers[marker] = answered
+	return w.written, answered
+}
+
+func (w *lineWatch) forget(marker string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	delete(w.markers, marker)
 }
 
 func (w *lineWatch) wait(ctx context.Context, pattern *regexp.Regexp, bds *child, what string) error {
