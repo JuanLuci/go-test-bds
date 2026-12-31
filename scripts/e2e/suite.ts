@@ -1,5 +1,6 @@
 import {
   type Container,
+  GameMode,
   ItemStack,
   type Vector3,
   world,
@@ -475,6 +476,38 @@ export const protocolSuite: TestSuite = defineSuite({
 
         const response = await shown;
         assert(response.canceled, "dismissed modal should report canceled");
+      },
+    },
+    {
+      name: "a bot that dies comes back",
+      async run(ctx) {
+        const { player } = ctx.bot;
+        let respawned = false;
+        const sub = world.afterEvents.playerSpawn.subscribe((event) => {
+          if (event.player.id === player.id) respawned = true;
+        });
+        ctx.track(() => world.afterEvents.playerSpawn.unsubscribe(sub));
+
+        // Nothing kills a creative player.
+        const mode = player.getGameMode();
+        ctx.track(() => player.setGameMode(mode));
+        player.setGameMode(GameMode.Survival);
+        assert(player.kill(), "the server should kill the player");
+        await assertEventually(() => respawned, {
+          timeoutMs: seconds(20),
+          description: "the player to respawn",
+        });
+        await assertEventually(
+          async () => {
+            const { health, position } = await ctx.bot.getState();
+            const { x, z } = player.location;
+            return health > 0 && Math.hypot(position.x - x, position.z - z) < 1;
+          },
+          {
+            timeoutMs: seconds(10),
+            description: "the bot to be alive where the server has it",
+          },
+        );
       },
     },
     {

@@ -1,12 +1,14 @@
 package bot
 
 import (
+	"io"
 	"log/slog"
 	"math"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/sandertv/gophertunnel/minecraft"
+	"github.com/sandertv/gophertunnel/minecraft/protocol"
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
 )
 
@@ -44,4 +46,48 @@ func TestNewPlayerSpawnsWhereTheServerSays(t *testing.T) {
 
 func TestStartGamePositionIsTheEyes(t *testing.T) {
 	requireFeet(t, joinedBot(73.62), 72)
+}
+
+// BDS ignores the respawn action when it comes before its own answer, and the
+// player stays dead.
+func TestRespawnWaitsForTheServer(t *testing.T) {
+	conn := &respawnConn{stubConn: stubConn{game: minecraft.GameData{EntityRuntimeID: 1, EntityUniqueID: 1, ChunkRadius: 4}}}
+	b := NewBot(conn, slog.New(slog.DiscardHandler))
+	ready := &packet.Respawn{Position: mgl32.Vec3{0, 67.62, 0}, State: packet.RespawnStateReadyToSpawn}
+
+	b.HandlePacket(ready) // the join, which needs no answer
+	conn.sent = nil
+	b.a.Respawn()
+	b.HandlePacket(&packet.Respawn{State: packet.RespawnStateSearchingForSpawn})
+	if len(conn.sent) != 1 || conn.sent[0] != "request" {
+		t.Fatalf("before the answer: sent %v, want only the request", conn.sent)
+	}
+	b.HandlePacket(ready)
+	b.HandlePacket(ready)
+	if len(conn.sent) != 2 || conn.sent[1] != "respawn" {
+		t.Fatalf("after the answer: sent %v, want one respawn", conn.sent)
+	}
+	requireFeet(t, b, 66)
+}
+
+// respawnConn records the packets that respawn a player.
+type respawnConn struct {
+	stubConn
+	sent []string
+}
+
+func (*respawnConn) Close() error { return nil }
+
+func (*respawnConn) ReadPacket() (packet.Packet, error) { return nil, io.EOF }
+
+func (c *respawnConn) WritePacket(pk packet.Packet) error {
+	switch pk := pk.(type) {
+	case *packet.Respawn:
+		c.sent = append(c.sent, "request")
+	case *packet.PlayerAction:
+		if pk.ActionType == protocol.PlayerActionRespawn {
+			c.sent = append(c.sent, "respawn")
+		}
+	}
+	return nil
 }

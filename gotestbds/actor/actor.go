@@ -769,16 +769,27 @@ func (a *Actor) useItem(data protocol.InventoryTransactionData) error {
 	})
 }
 
-// Respawn respawns the Actor.
+// Respawn asks the server to respawn a dead Actor. The server answers with the
+// place, and CompleteRespawn does the rest.
 func (a *Actor) Respawn() {
+	a.respawning = true
 	_ = a.conn.WritePacket(&packet.Respawn{
 		State:           packet.RespawnStateClientReadyToSpawn,
 		EntityRuntimeID: a.conn.GameData().EntityRuntimeID,
 	})
+}
 
+// CompleteRespawn takes the place that the server gave after Respawn. The server
+// ignores this when it comes before its answer, and the player stays dead.
+func (a *Actor) CompleteRespawn() {
+	if !a.respawning {
+		return
+	}
+	a.respawning = false
 	_ = a.conn.WritePacket(&packet.PlayerAction{
 		EntityRuntimeID: a.RuntimeID(),
 		ActionType:      protocol.PlayerActionRespawn,
+		BlockFace:       -1,
 	})
 }
 
