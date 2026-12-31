@@ -343,10 +343,10 @@ func (a *Actor) SetHeldItems(main, off item.Stack) error {
 
 // Tick - simulates client tick.
 //
-// Order: physics first (gravity/collision), then navigation MoveRawInput, then
-// a held stick (StartHold), then AuthInput carries that walk delta
-// (tickMovement used to SendMovement before nav, so the packet always lagged
-// one tick and looked idle to BDS → Correct spam).
+// Order: navigation or a held stick (StartHold) sets the input, physics moves by
+// it, then AuthInput tells the server both. BDS simulates the same tick from the
+// packet, so an input that is sent a tick before or after its movement puts the
+// two apart.
 func (a *Actor) Tick() {
 	a.Handler().HandleTick(a, a.CurrentTick())
 	if a.passive {
@@ -354,9 +354,13 @@ func (a *Actor) Tick() {
 		// actor off that spot; SendMovement would write a packet the proxy drops.
 		a.SetChunkLoadCenter(cube.PosFromVec3(a.Position()))
 	} else {
-		a.tickPhysicsOnly()
-		a.tickNavigating()
+		before := a.Position()
+		steered := a.tickNavigating()
 		a.tickHoldInput()
+		a.tickPhysics()
+		if steered {
+			a.checkSteering(before)
+		}
 		a.SendMovement()
 		a.clearMovement()
 	}

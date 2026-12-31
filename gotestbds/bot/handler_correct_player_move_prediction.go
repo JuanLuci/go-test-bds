@@ -37,8 +37,9 @@ func (*CorrectPlayerMovePredictionHandler) Handle(p packet.Packet, b *Bot, a *ac
 	// carry zero here. Applying it reset an idle bot's look after a walk ended.
 	// Actual server-directed player turns still arrive through MovePlayer.
 	feet := pos.Sub(mgl64.Vec3{0, eyeOffset})
-	a.Move(feet, a.Rotation())
-	a.SetVelocity(mgl64.Vec3{})
+	// Delta is the velocity that the player had after that tick. Without it, a bot
+	// that is corrected in the air stops there and lands somewhere else.
+	a.Correct(correct.Tick, feet, mcmath.Vec32To64(correct.Delta), correct.OnGround)
 	a.SetChunkLoadCenter(cube.PosFromVec3(feet))
 	return nil
 }

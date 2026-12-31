@@ -28,6 +28,20 @@ type UnknownBlock struct {
 	// collision and selection are nil when the shape is not known. They are
 	// pointers so that blocks can still be compared.
 	collision, selection *[]cube.BBox
+	// friction is the block's minecraft:friction, or nil when it has none.
+	friction *float64
+}
+
+// defaultFriction is the minecraft:friction of a block that does not have one.
+const defaultFriction = 0.4
+
+// Friction returns how much velocity the block leaves whoever walks on it, which
+// is what dragonfly calls friction. An add-on says how much the block takes.
+func (b UnknownBlock) Friction() float64 {
+	if b.friction == nil {
+		return 1 - defaultFriction
+	}
+	return 1 - *b.friction
 }
 
 // CollisionBoxes returns what the block collides with, in block-local space, and

@@ -54,6 +54,7 @@ func (*MovePlayerHandler) Handle(p packet.Packet, _ *Bot, a *actor.Actor) error 
 	// keeping the velocity makes it carry a fall into its new position and drift
 	// straight back out of wherever it was put.
 	a.SetVelocity(mgl64.Vec3{})
+	a.ForgetMovement()
 	a.SetChunkLoadCenter(cube.PosFromVec3(feet))
 	a.SendMovement()
 	return nil

@@ -1,7 +1,9 @@
 import {
+  BlockVolume,
   type Container,
   GameMode,
   ItemStack,
+  system,
   type Vector3,
   world,
 } from "@minecraft/server";
@@ -12,6 +14,7 @@ import {
   assertDefined,
   assertEquals,
   assertEventually,
+  assertInRange,
   assertNearPosition,
   assertThrows,
   Bot,
@@ -21,6 +24,7 @@ import {
   InstructionError,
   runAction,
   seconds,
+  sleep,
   type TestSuite,
   waitFor,
 } from "../index";
@@ -539,6 +543,72 @@ export const protocolSuite: TestSuite = defineSuite({
           const { position } = await bot;
           assertNearPosition(position, server, 1, "first position");
         }
+      },
+    },
+    {
+      name: "the bot jumps, flies and lands like a player",
+      async run(ctx) {
+        const { player } = ctx.bot;
+        const before = player.location;
+        const x = Math.floor(before.x);
+        const z = Math.floor(before.z);
+        const y = 200;
+        const floor = new BlockVolume(
+          { x: x - 2, y: y - 1, z: z - 2 },
+          { x: x + 2, y: y - 1, z: z + 6 },
+        );
+        player.dimension.fillBlocks(floor, "minecraft:stone");
+        ctx.track(() => {
+          player.teleport(before);
+          player.dimension.fillBlocks(floor, "minecraft:air");
+        });
+
+        // Where the server has the player on every tick after the act, until it
+        // has been on the ground for a second.
+        const follow = async (act: () => void): Promise<Vector3[]> => {
+          const start = { x: x + 0.5, y, z: z + 0.5 };
+          player.teleport(start, { rotation: { x: 0, y: 0 } });
+          await sleep(seconds(1));
+          const path: Vector3[] = [];
+          const watch = system.runInterval(() => {
+            const { location: at } = player;
+            path.push({ x: at.x, y: at.y - y, z: at.z - start.z });
+          });
+          ctx.track(() => system.clearRun(watch));
+          act();
+          await assertEventually(() => path.some((at) => at.y > 0.1), {
+            description: "the bot to leave the ground",
+          });
+          await assertEventually(
+            () =>
+              path.length > 20 && path.slice(-20).every((at) => at.y < 0.01),
+            { description: "the bot to stay on the ground" },
+          );
+          system.clearRun(watch);
+          return path;
+        };
+        const top = (path: Vector3[]) => Math.max(...path.map((at) => at.y));
+
+        // A player gets 1.25 high. A busy server can miss the highest tick.
+        const jump = await follow(() => void ctx.bot.jump());
+        assertInRange(top(jump), 1.1, 1.26, "highest point of a jump");
+
+        const flight = await follow(() =>
+          player.applyKnockback({ x: 0, z: 1 }, 0.6),
+        );
+        const landed = flight.findIndex(
+          (at, tick) => tick > 0 && at.y < 0.01 && flight[tick - 1].y > 0.01,
+        );
+        const after = flight.slice(landed);
+        assertInRange(top(after), 0, 0.01, "height after landing");
+        const distances = after.map((at) => at.z);
+        const end = distances[distances.length - 1];
+        assertInRange(
+          Math.max(...distances) - end,
+          0,
+          0.02,
+          "slide back after landing",
+        );
       },
     },
   ],

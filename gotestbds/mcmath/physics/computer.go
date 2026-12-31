@@ -1,15 +1,16 @@
 package physics
 
 import (
+	"math"
+
 	"github.com/df-mc/dragonfly/server/block/cube"
 	"github.com/df-mc/dragonfly/server/world"
 	"github.com/go-gl/mathgl/mgl64"
-	"math"
 )
 
 type Movement struct {
-	pos, vel, dpos, dvel mgl64.Vec3
-	onGround             bool
+	pos, vel           mgl64.Vec3
+	onGround, collided bool
 }
 
 // OnGround returns whether the entity is on the ground.
@@ -17,65 +18,110 @@ func (m *Movement) OnGround() bool {
 	return m.onGround
 }
 
+// Collided returns whether something was in the way of the horizontal movement.
+func (m *Movement) Collided() bool {
+	return m.collided
+}
+
 // Position returns the position as a result of the Movement as an mgl64.Vec3.
 func (m *Movement) Position() mgl64.Vec3 {
 	return m.pos
 }
 
-// Velocity returns the velocity after the Movement as an mgl64.Vec3.
+// Velocity returns the velocity after the Movement as an mgl64.Vec3. The next
+// Movement starts with it.
 func (m *Movement) Velocity() mgl64.Vec3 {
 	return m.vel
 }
 
-type Computer struct {
-	Gravity, Drag     float64
-	DragBeforeGravity bool
-
-	onGround bool
+// Walk is what an entity that walks does to get ahead.
+type Walk struct {
+	// Direction is where it goes on the X and Z axes. Its length is 1 at most.
+	Direction mgl64.Vec2
+	// Speed is the movement attribute. Only the ground uses it.
+	Speed float64
 }
 
-func (c *Computer) TickMovement(box cube.BBox, pos, vel mgl64.Vec3, rot cube.Rotation, source world.BlockSource) *Movement {
+const (
+	defaultSlipperiness = 0.6
+	// horizontalDrag is what is left of the horizontal velocity after a tick in
+	// the air. The ground takes more, by its slipperiness.
+	horizontalDrag = 0.91
+	// inputDrag is how much of the input counts.
+	inputDrag = 0.98
+	// airSpeed is what an entity accelerates by in the air.
+	airSpeed = 0.02
+	// frictionDepth is how far below the feet the block is that slows them. On BDS
+	// a block two pixels high does, and through one of a single pixel the block
+	// below it.
+	frictionDepth = 0.1
+	// stepHeight is how high a player gets without a jump, such as onto a slab.
+	stepHeight = 0.5625
+)
+
+// Computer moves an entity the way BDS and the client move a player: the walk
+// adds to the velocity, the entity moves by it, and only then do gravity and
+// friction change it. The server simulates the same steps and pulls the player
+// towards its own result, so a different order shows as a wrong path.
+type Computer struct {
+	Gravity, Drag float64
+}
+
+// TickMovement computes one tick.
+//
+// @param onGround Whether the entity was on the ground after the last tick.
+// @returns where it is afterwards, and with what velocity.
+func (c *Computer) TickMovement(box cube.BBox, pos, vel mgl64.Vec3, onGround bool, walk Walk, source world.BlockSource) *Movement {
 	if !finiteVec(pos) {
 		// A poisoned position makes every collision bound garbage; freeze
 		// rather than sweep the world (run 35: a NaN reached the mover and
 		// the tick loop spun in Block() at y=-152M until SIGKILL).
-		return &Movement{pos: pos, onGround: c.onGround}
+		return &Movement{pos: pos, onGround: onGround}
 	}
-	velBefore := vel
-	vel = clampVel(c.applyHorizontalForces(source, pos, c.applyVerticalForces(vel)))
-	dPos, vel, onGround := CheckCollision(source, box, pos, vel)
-	c.onGround = onGround
+	friction, acceleration := horizontalDrag, airSpeed
+	if onGround {
+		friction *= slipperiness(source, pos)
+		// The less grip, the slower a player gets going.
+		acceleration = walk.Speed * math.Pow(horizontalDrag*defaultSlipperiness/friction, 3)
+	}
+	vel[0] += walk.Direction[0] * inputDrag * acceleration
+	vel[2] += walk.Direction[1] * inputDrag * acceleration
+
+	vel = clampVel(vel)
+	m := move(source, box, pos, vel, onGround)
+	m.vel[1] = (m.vel[1] - c.Gravity) * (1 - c.Drag)
+	m.vel[0] *= friction
+	m.vel[2] *= friction
+	return m
+}
+
+// slipperiness returns how much horizontal velocity the ground leaves.
+func slipperiness(source world.BlockSource, pos mgl64.Vec3) float64 {
+	below := cube.PosFromVec3(pos.Sub(mgl64.Vec3{0, frictionDepth}))
+	if f, ok := source.Block(below).(interface{ Friction() float64 }); ok {
+		return f.Friction()
+	}
+	return defaultSlipperiness
+}
+
+// move moves an entity by its velocity, over a step if one is in the way.
+func move(source world.BlockSource, box cube.BBox, pos, vel mgl64.Vec3, wasOnGround bool) *Movement {
+	delta, after, onGround := CheckCollision(source, box, pos, vel)
+	m := &Movement{pos: pos.Add(delta), vel: after, onGround: onGround, collided: after[0] != vel[0] || after[2] != vel[2]}
+	if !m.collided || !wasOnGround && !onGround {
+		return m
+	}
+	up, _, _ := CheckCollision(source, box, pos, mgl64.Vec3{0, stepHeight})
+	raised := pos.Add(up)
+	over, stepped, _ := CheckCollision(source, box, raised, mgl64.Vec3{vel[0], 0, vel[2]})
+	if math.Hypot(over[0], over[2]) < math.Hypot(delta[0], delta[2])+0.001 {
+		return m
+	}
+	down, _, landed := CheckCollision(source, box, raised.Add(over), mgl64.Vec3{0, min(vel[1], 0) - up[1]})
 	return &Movement{
-		pos: pos.Add(dPos), vel: vel, dpos: dPos, dvel: vel.Sub(velBefore),
-		onGround: c.onGround,
+		pos: raised.Add(over).Add(down), vel: stepped, onGround: landed,
+		collided: stepped[0] != vel[0] || stepped[2] != vel[2],
 	}
-}
-
-func (c *Computer) applyHorizontalForces(source world.BlockSource, pos, vel mgl64.Vec3) mgl64.Vec3 {
-	friction := 1 - c.Drag
-	if c.onGround {
-		if f, ok := source.Block(cube.PosFromVec3(pos).Side(cube.FaceDown)).(interface {
-			Friction() float64
-		}); ok {
-			friction *= f.Friction()
-		} else {
-			friction *= 0.6
-		}
-	}
-	vel[0] *= friction
-	vel[2] *= friction
-	return vel
-}
-
-func (c *Computer) applyVerticalForces(vel mgl64.Vec3) mgl64.Vec3 {
-	if c.DragBeforeGravity {
-		vel[1] *= 1 - c.Drag
-	}
-	vel[1] -= c.Gravity
-	if !c.DragBeforeGravity {
-		vel[1] *= 1 - c.Drag
-	}
-	return vel
 }
 
 // CheckCollision limits collision.

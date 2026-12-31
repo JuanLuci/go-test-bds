@@ -545,14 +545,16 @@ func (a *Actor) Navigating() bool {
 	return a.path != nil
 }
 
-// tickNavigating ...
-func (a *Actor) tickNavigating() {
+// tickNavigating sets the input that follows the path.
+//
+// @returns whether it did, so that checkSteering has to run after the movement.
+func (a *Actor) tickNavigating() bool {
 	if !a.Navigating() {
-		return
+		return false
 	}
 
 	if a.noteNavProgress() {
-		return
+		return false
 	}
 
 	if a.repathCooldown > 0 {
@@ -575,7 +577,7 @@ func (a *Actor) tickNavigating() {
 			a.navFailDetail = ""
 			a.navStartedAt = time.Time{}
 			a.Handler().HandleReachTarget(a)
-			return
+			return false
 		}
 		start := cube.PosFromVec3(a.Position())
 		// Incomplete start OR neighbours: pathSource turns those columns into
@@ -593,16 +595,16 @@ func (a *Actor) tickNavigating() {
 			}
 			if a.emptyPathWaits > emptyPathWaitTicks {
 				a.failNavigation(reason)
-				return
+				return false
 			}
 			if a.repathCooldown == 0 {
 				a.Navigate(a.navigationTarget)
 				a.repathCooldown = repathCooldownTicks
 			}
-			return
+			return false
 		}
 		a.failNavigation("empty_path")
-		return
+		return false
 	}
 
 	a.emptyPathWaits = 0
@@ -628,10 +630,10 @@ func (a *Actor) tickNavigating() {
 			a.navFailDetail = ""
 			a.navStartedAt = time.Time{}
 			a.Handler().HandleReachTarget(a)
-			return
+			return false
 		}
 		a.repathTowardTarget(false)
-		return
+		return false
 	}
 
 	destination := path.NextNode().Pos
@@ -644,26 +646,33 @@ func (a *Actor) tickNavigating() {
 	}
 	pitch := a.Rotation().Pitch()
 	a.LookAt(look.Vec3Centre())
-	previousPosition := a.Position()
 	a.navMoveAttempts++
 	if !a.MoveRawInput(input, cube.Rotation{0, pitch - a.Rotation().Pitch()}) {
 		// Silent return used to hang navigation until the suite timed out
 		// (MoveRawInput false every tick → no fruitless, no callback).
 		a.navMoveRejected++
 		a.repathTowardTarget(true)
+		return false
+	}
+	return true
+}
+
+// checkSteering looks at what came of the input that tickNavigating set.
+//
+// @param before Where the Actor was before the movement.
+func (a *Actor) checkSteering(before mgl64.Vec3) {
+	if !a.Navigating() || a.path.IsDone() {
 		return
 	}
-
-	moved := horizontalDistance(previousPosition, a.Position())
 	switch {
 	case !a.OnGround():
 		// Whatever is in the way in the middle of a jump may be below it soon.
 		return
-	case destination.Y() > pos.Y() && moved < a.Speed()/2:
+	case a.collided && a.path.NextNode().Pos.Y() > cube.PosFromVec3(a.Position()).Y():
 		a.Jump()
 		return
 	}
-	if a.Position().ApproxEqual(previousPosition) {
+	if a.Position().ApproxEqual(before) {
 		a.navMoveZero++
 		a.repathTowardTarget(true)
 		return
