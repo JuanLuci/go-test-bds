@@ -7,28 +7,25 @@ import (
 	"github.com/smell-of-curry/go-test-bds/gotestbds/assets"
 )
 
-func (h *Hub) handlePacks(w http.ResponseWriter, _ *http.Request) {
-	st := h.assetsStack()
-	if st == nil {
-		http.Error(w, "assets not configured", http.StatusServiceUnavailable)
+func (h *Hub) handlePacks(w http.ResponseWriter, r *http.Request) {
+	st, ok := h.awaitAssets(w, r)
+	if !ok {
 		return
 	}
 	writeJSON(w, st.Packs())
 }
 
-func (h *Hub) handlePacksIndex(w http.ResponseWriter, _ *http.Request) {
-	st := h.assetsStack()
-	if st == nil {
-		http.Error(w, "assets not configured", http.StatusServiceUnavailable)
+func (h *Hub) handlePacksIndex(w http.ResponseWriter, r *http.Request) {
+	st, ok := h.awaitAssets(w, r)
+	if !ok {
 		return
 	}
 	writeJSON(w, st.Index())
 }
 
 func (h *Hub) handlePackFile(w http.ResponseWriter, r *http.Request) {
-	st := h.assetsStack()
-	if st == nil {
-		http.Error(w, "assets not configured", http.StatusServiceUnavailable)
+	st, ok := h.awaitAssets(w, r)
+	if !ok {
 		return
 	}
 	packID := r.PathValue("packId")
@@ -56,9 +53,8 @@ func (h *Hub) handlePackFile(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Hub) handleAsset(w http.ResponseWriter, r *http.Request) {
-	st := h.assetsStack()
-	if st == nil {
-		http.Error(w, "assets not configured", http.StatusServiceUnavailable)
+	st, ok := h.awaitAssets(w, r)
+	if !ok {
 		return
 	}
 	// The stream attaches before pack ingest finishes, so its refreshLang can
@@ -88,6 +84,27 @@ func (h *Hub) handleAsset(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
+// awaitAssets returns the pack stack, holding the request while the baseline is
+// still loading. The app asks for its packs once and draws placeholders for the
+// rest of the page's life when that fails, so an early 503 would cost a whole
+// recording its textures. Held requests show as "loading textures…" instead.
+//
+// @returns false when there is no stack; the 503 has been written.
+func (h *Hub) awaitAssets(w http.ResponseWriter, r *http.Request) (*assets.Stack, bool) {
+	if h.assets == nil {
+		http.Error(w, "assets not configured", http.StatusServiceUnavailable)
+		return nil, false
+	}
+	st, err := h.assets.Wait(r.Context())
+	if err != nil {
+		http.Error(w, "assets unavailable: "+err.Error(), http.StatusServiceUnavailable)
+		return nil, false
+	}
+	return st, true
+}
+
+// assetsStack returns the stack as it is now, nil while it is loading. Bot ticks
+// come through here and must not wait.
 func (h *Hub) assetsStack() *assets.Stack {
 	if h == nil || h.assets == nil {
 		return nil

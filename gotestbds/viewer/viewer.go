@@ -286,13 +286,19 @@ func (h *Hub) Capture(ctx context.Context, botName, label string, minTick uint64
 	ch := h.arts.beginCapture(id)
 	s.emitCapture(id, label, minTick, timeoutMs, noSettle)
 
+	var art Artifact
+	var err error
 	select {
 	case <-ctx.Done():
-		h.arts.failCapture(id, ctx.Err().Error())
-		return Artifact{}, ctx.Err()
+		err = ctx.Err()
+		h.arts.failCapture(id, err.Error())
 	case res := <-ch:
-		return res.art, res.err
+		art, err = res.art, res.err
 	}
+	if err != nil && h.assets.Loading() {
+		err = fmt.Errorf("viewer: textures are still downloading: %w", err)
+	}
+	return art, err
 }
 
 // PullArtifacts drains artefacts written since the last pull.
