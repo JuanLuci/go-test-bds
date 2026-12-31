@@ -8,6 +8,8 @@ import {
   assertEventually,
   assertNearPosition,
   defineSuite,
+  InstructionError,
+  runAction,
   seconds,
   type TestSuite,
 } from "../index";
@@ -185,6 +187,52 @@ export const protocolSuite: TestSuite = defineSuite({
           ),
           `bot should see 5 diamonds, saw ${JSON.stringify(synced.items)}`,
         );
+      },
+    },
+    {
+      name: "inventoryAction reports what the server decided",
+      async run(ctx) {
+        const inventory = ctx.bot.player.getComponent("minecraft:inventory");
+        assertDefined(inventory, "player should have an inventory");
+        const container = inventory.container;
+        assertDefined(container, "inventory should have a container");
+        ctx.track(() => container.clearAll());
+
+        const moveFirstSlot = () =>
+          runAction(ctx.bot.player, "inventoryAction", {
+            action: "move",
+            count: 3,
+            source: { inventory: "inventory", index: 0 },
+            destination: { inventory: "inventory", index: 10 },
+          });
+
+        container.clearAll();
+        container.setItem(0, new ItemStack("minecraft:diamond", 3));
+        await ctx.bot.getInventory();
+        await moveFirstSlot();
+        // No polling: success means the server has already moved the item.
+        assertEquals(container.getItem(10)?.amount, 3, "server moved the item");
+        assert(!container.getItem(0), "server emptied the source slot");
+
+        // The client is not told that a script emptied the slot, so the bot
+        // asks for a stack the server no longer has.
+        container.clearAll();
+        container.setItem(0, new ItemStack("minecraft:emerald", 3));
+        await ctx.bot.getInventory();
+        container.setItem(0, undefined);
+        let failure: unknown;
+        try {
+          await moveFirstSlot();
+        } catch (error) {
+          failure = error;
+        }
+        assert(
+          failure instanceof InstructionError &&
+            failure.status === "error" &&
+            /with status [1-9]\d*/.test(failure.message),
+          `a rejected move should report its status, got ${String(failure)}`,
+        );
+        assert(!container.getItem(10), "server should not have moved anything");
       },
     },
     {
