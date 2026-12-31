@@ -3,6 +3,7 @@ package actor
 import (
 	"github.com/df-mc/dragonfly/server/block/cube"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/entity"
+	"github.com/smell-of-curry/go-test-bds/gotestbds/internal"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/inventory"
 )
 
@@ -16,9 +17,8 @@ type actorData struct {
 
 	effectManager *entity.EffectManager
 
-	// itemNames maps the server's item network IDs to their names, built on
-	// first use from the StartGame item registry.
-	itemNames map[int32]string
+	// itemNames is the server's own list of items.
+	itemNames internal.ItemNames
 
 	breakingBlock bool
 	breakingPos   cube.Pos

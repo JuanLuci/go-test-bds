@@ -4,7 +4,11 @@ import (
 	"fmt"
 
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
+	"github.com/smell-of-curry/go-test-bds/gotestbds/internal"
 )
+
+// ItemNames returns the server's own list of items.
+func (a *Actor) ItemNames() internal.ItemNames { return a.itemNames }
 
 // ItemName names an item the way the server does.
 //
@@ -18,13 +22,6 @@ import (
 // @returns the item's identifier, or "unknown:<id>" when the server never
 // mentioned it.
 func (a *Actor) ItemName(networkID int32) string {
-	if a.itemNames == nil {
-		items := a.conn.GameData().Items
-		a.itemNames = make(map[int32]string, len(items))
-		for _, entry := range items {
-			a.itemNames[int32(entry.RuntimeID)] = entry.Name
-		}
-	}
 	if name, ok := a.itemNames[networkID]; ok {
 		return name
 	}

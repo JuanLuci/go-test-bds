@@ -101,7 +101,7 @@ func TestUpdatePlayerGameTypeIgnoresOtherUniqueIDs(t *testing.T) {
 		EntityRuntimeID: 99,
 		AbilityData:     protocol.AbilityData{EntityUniqueID: -23},
 		GameType:        packet.GameTypeSurvival,
-	}).(*entity.Player)
+	}, nil).(*entity.Player)
 	b.a.World().AddEntity(other)
 	for _, uid := range []int64{int64(b.a.RuntimeID()), other.UniqueID(), -999} {
 		b.HandlePacket(&packet.UpdatePlayerGameType{

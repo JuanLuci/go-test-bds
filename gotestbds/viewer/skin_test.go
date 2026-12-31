@@ -114,7 +114,7 @@ func TestPlayerListSkinAndEmote(t *testing.T) {
 		Username:        "Extra",
 		EntityRuntimeID: 9,
 		AbilityData:     protocol.AbilityData{EntityUniqueID: 9},
-	})
+	}, nil)
 	a.World().AddEntity(ent)
 	if err := (&bot.EmoteHandler{}).Handle(&packet.Emote{
 		EntityRuntimeID: 9,

@@ -20,7 +20,7 @@ func (*ContainerOpenHandler) Handle(p packet.Packet, b *Bot, a *actor.Actor) err
 		return nil
 	}
 
-	c := actor.NewContainerFromPacket(container, b, b.Conn())
+	c := actor.NewContainerFromPacket(container, b, b.Conn(), a.ItemNames())
 	a.OpenContainer(c)
 
 	b.currentContainerID = uint32(container.WindowID)

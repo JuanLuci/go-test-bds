@@ -8,6 +8,7 @@ import (
 	w "github.com/df-mc/dragonfly/server/world"
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
+	"github.com/smell-of-curry/go-test-bds/gotestbds/internal"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/inventory"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/world"
 )
@@ -23,11 +24,13 @@ type Container struct {
 	closed       bool
 	actionWriter inventory.ActionWriter
 	conn         Conn
+	itemNames    internal.ItemNames
 }
 
 // NewContainerFromPacket ...
-func NewContainerFromPacket(pk *packet.ContainerOpen, actionWriter inventory.ActionWriter, conn Conn) *Container {
+func NewContainerFromPacket(pk *packet.ContainerOpen, actionWriter inventory.ActionWriter, conn Conn, names internal.ItemNames) *Container {
 	return &Container{
+		itemNames:     names,
 		pk:            pk,
 		containerType: pk.ContainerType,
 		actionWriter:  actionWriter,
@@ -51,7 +54,7 @@ func (c *Container) Source(w *world.World) (any, error) {
 // Inventory ...
 func (c *Container) Inventory() *inventory.Handle {
 	if c.handle == nil {
-		c.handle = inventory.NewHandle(c.inventorySizeByType(int(c.containerType)), uint32(c.pk.WindowID), c.actionWriter).WithSlotContainer(c.slotContainer)
+		c.handle = inventory.NewHandle(c.inventorySizeByType(int(c.containerType)), uint32(c.pk.WindowID), c.actionWriter).WithSlotContainer(c.slotContainer).WithItemNames(c.itemNames)
 	}
 	return c.handle
 }

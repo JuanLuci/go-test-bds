@@ -16,10 +16,8 @@ type Handle struct {
 	stackIds []int32
 	// raw holds each slot in its wire form, with the bot's own moves applied.
 	//
-	// The decoded item.Stack is only as good as the bot's local item table: an
-	// item the table does not know (a custom one, or any item at all when the
-	// server's item IDs are numbered differently) decodes to air and disappears.
-	// The wire form still names it, so keep it.
+	// The decoded item.Stack lacks what the bot does not know about an item, and
+	// the server only takes back what it sent. So keep the wire form.
 	raw []protocol.ItemStack
 	// confirmed holds each slot as the server last left it, without the moves it
 	// has not answered yet. A rejected move goes back to it.
@@ -30,6 +28,14 @@ type Handle struct {
 	// slotContainer names the container enum BDS expects in stack requests.
 	// It is not the window ID: sending the window ID gets the client kicked.
 	slotContainer func(slot int) byte
+	itemNames     internal.ItemNames
+}
+
+// WithItemNames sets how the server numbers its items. Without it, the inventory
+// has items only in their wire form.
+func (source *Handle) WithItemNames(names internal.ItemNames) *Handle {
+	source.itemNames = names
+	return source
 }
 
 // WithSlotContainer sets how a slot maps to its stack request container.
@@ -77,7 +83,7 @@ func (source *Handle) SetItem(slot int, it protocol.ItemInstance) error {
 
 // set changes what the bot believes a slot holds, in every form it is kept in.
 func (source *Handle) set(slot int, it protocol.ItemInstance) error {
-	if err := source.inv.SetItem(slot, internal.StackToItem(it.Stack)); err != nil {
+	if err := source.inv.SetItem(slot, source.itemNames.StackToItem(it.Stack)); err != nil {
 		return err
 	}
 	// synchronizing network id's.

@@ -8,6 +8,7 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/entity"
+	"github.com/smell-of-curry/go-test-bds/gotestbds/internal"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/inventory"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/mcmath"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/mcmath/physics"
@@ -39,6 +40,16 @@ func (c Config) New() (actor *Actor) {
 	// sends a player about itself. AddPlayer, which this borrows, gives the feet.
 	spawn := gameData.PlayerPosition.Sub(mgl32.Vec3{0, entity.EyeOffset})
 
+	names := internal.NewItemNames(gameData.Items)
+	for _, inv := range []*inventory.Handle{c.Inventory, c.Offhand, c.Ui} {
+		if inv != nil {
+			inv.WithItemNames(names)
+		}
+	}
+	if c.Armour != nil {
+		c.Armour.Inventory().WithItemNames(names)
+	}
+
 	pl := entity.CreateFromPacket(&packet.AddPlayer{
 		UUID:            uuid.MustParse(identity.Identity),
 		Username:        identity.DisplayName,
@@ -46,7 +57,7 @@ func (c Config) New() (actor *Actor) {
 		Position:        spawn,
 		GameType:        gameType,
 		AbilityData:     protocol.AbilityData{EntityUniqueID: gameData.EntityUniqueID},
-	})
+	}, names)
 
 	w := world.NewWorld(gameData.UseBlockNetworkIDHashes)
 	w.SetCustomBlockDefinitions(gameData.CustomBlocks)
@@ -58,6 +69,7 @@ func (c Config) New() (actor *Actor) {
 		offhand:       c.Offhand,
 		armor:         c.Armour,
 		ui:            c.Ui,
+		itemNames:     names,
 		effectManager: entity.NewEffectManager(),
 		chunkRadius:   int(gameData.ChunkRadius),
 		// Until the first NetworkChunkPublisherUpdate, unload against spawn —

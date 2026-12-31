@@ -79,7 +79,7 @@ func TestChangeDimensionHandlerFlushesAndSwitches(t *testing.T) {
 		EntityRuntimeID: 42,
 		EntityUniqueID:  -4200,
 		EntityType:      "minecraft:pig",
-	}))
+	}, nil))
 
 	h := &recordingHandler{}
 	a.Handle(h)

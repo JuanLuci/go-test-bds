@@ -30,7 +30,7 @@ func TestGoStreamGolden(t *testing.T) {
 		EntityRuntimeID: 42,
 		EntityUniqueID:  -4200,
 		EntityType:      "minecraft:pig",
-	})
+	}, nil)
 	pig.Move(cube.Pos{2, 70, 2}.Vec3Centre(), cube.Rotation{})
 	w.AddEntity(pig)
 
