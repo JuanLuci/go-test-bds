@@ -1136,11 +1136,14 @@ func formButtonImages(f *actor.Form) []string {
 func encodeEffects(a *actor.Actor) []Effect {
 	var out []Effect
 	for eff := range a.Effects() {
-		name := effectName(eff.Type())
+		duration := eff.Duration().Milliseconds()
+		if eff.Infinite() {
+			duration = -1
+		}
 		out = append(out, Effect{
-			Name:       name,
+			Name:       effectName(eff.Type()),
 			Level:      eff.Level(),
-			DurationMs: eff.Duration().Milliseconds(),
+			DurationMs: duration,
 		})
 	}
 	return out

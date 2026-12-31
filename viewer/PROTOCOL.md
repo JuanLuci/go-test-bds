@@ -653,7 +653,8 @@ and a HUD need.
 ```
 
 `hotbar` is slots 0–8, `inventory` all 36. `lookingAt` is what the crosshair is
-on, or absent when the ray hit nothing.
+on, or absent when the ray hit nothing. `durationMs` of an effect is what the
+server gave it, not what is left; -1 is an effect without an end.
 
 ### UI
 
