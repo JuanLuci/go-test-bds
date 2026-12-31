@@ -64,14 +64,15 @@ func (p process) waitGone(timeout time.Duration) bool {
 
 // child is a process the supervisor started and will not outlive.
 type child struct {
+	name string // for messages, such as "the server"
 	cmd  *exec.Cmd
 	id   process
 	done chan struct{}
 	err  error // valid once done is closed
 }
 
-func startChild(cmd *exec.Cmd) (*child, error) {
-	c := &child{cmd: cmd, done: make(chan struct{})}
+func startChild(name string, cmd *exec.Cmd) (*child, error) {
+	c := &child{name: name, cmd: cmd, done: make(chan struct{})}
 	tieToParent(cmd)
 	// A grandchild holding the output open must not block Wait for ever.
 	cmd.WaitDelay = 5 * time.Second

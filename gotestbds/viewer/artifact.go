@@ -36,6 +36,10 @@ func newArtifactStore(dir string) (*artifactStore, error) {
 	if dir == "" {
 		dir = "artifacts"
 	}
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
@@ -151,6 +155,7 @@ func (s *artifactStore) writeArtifact(meta Artifact, body []byte) (Artifact, err
 
 	art := meta
 	art.Path = rel
+	art.File = abs
 	art.Bytes = len(body)
 	if art.RunID == "" {
 		art.RunID = runID

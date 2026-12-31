@@ -26,6 +26,8 @@ func TestMain(m *testing.M) {
 	switch {
 	case filepath.Base(os.Args[0]) == bdsBinary:
 		os.Exit(fakeBDS())
+	case strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") == "node":
+		os.Exit(fakeViewer())
 	case len(os.Args) > 1 && os.Args[1] == "env":
 		os.Exit(Main(os.Args[2:], os.Stdout, os.Stderr))
 	case len(os.Args) > 1 && os.Args[1] == "--address":
@@ -200,10 +202,45 @@ func fakeBot() int {
 		case "waitForForm":
 			answer = map[string]any{"status": "timeout", "message": "timed out waiting for form"}
 		case "screenshot":
-			answer = map[string]any{"status": "error", "message": "viewer: no subscriber attached"}
+			if args["--viewer-address"] == "" {
+				answer = map[string]any{"status": "error", "message": "viewer: no subscriber attached"}
+			}
 		}
 		_ = json.NewEncoder(w).Encode(answer)
 	})
+	if address := args["--viewer-address"]; address != "" {
+		go func() { fmt.Println(http.ListenAndServe(address, http.HandlerFunc(fakeStream))) }()
+	}
 	fmt.Println(http.ListenAndServe(args["--control"], nil))
 	return 1
+}
+
+// fakeStream stays open like the bot's view does.
+func fakeStream(w http.ResponseWriter, r *http.Request) {
+	fmt.Fprintf(w, "view of %s\n", r.URL.Query().Get("bot"))
+	w.(http.Flusher).Flush()
+	<-r.Context().Done()
+}
+
+// fakeViewer stands in for Node.js running the capture program: it watches the
+// bot it is given until the bot is gone. The script tells it to fail instead.
+func fakeViewer() int {
+	if raw, err := os.ReadFile(os.Args[1]); err != nil || len(raw) > 0 {
+		fmt.Println(string(raw), err)
+		return 1
+	}
+	if os.Args[2] != "--stream" || os.Args[4] != "--bot" || os.Args[6] != "--stills" {
+		fmt.Println("unexpected arguments", os.Args)
+		return 1
+	}
+	res, err := http.Get(os.Args[3] + "/stream?bot=" + os.Args[5])
+	if err != nil {
+		fmt.Println(err)
+		return 1
+	}
+	view := bufio.NewReader(res.Body)
+	first, _ := view.ReadString('\n')
+	fmt.Printf("capture: stills attached at %s: %s", os.Args[3], first)
+	_, _ = view.ReadString('\n')
+	return 0
 }

@@ -111,6 +111,7 @@ func main() {
 		// placeholder geometry and says so, loudly enough to act on.
 		assetM := assets.Start(ctx, assets.Options{
 			CacheDir:              cacheDir,
+			PackDir:               config.Viewer.PackDir,
 			BaselineTag:           baselineTag,
 			AcceptServerPacks:     config.Viewer.AcceptServerPacks,
 			Offline:               config.Viewer.Offline,

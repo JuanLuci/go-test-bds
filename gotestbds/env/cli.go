@@ -17,6 +17,7 @@ import (
 const usage = `usage: gotestbds env <command> [flags]
 
   up    --name <id> [--pack <path>]...   start a server, a fresh world and a bot
+        [--viewer]                       and a viewer, for screenshots
   list                                   show every environment
   exec  --name <id> <console command>    run a server command and print the answer
   down  --name <id> [--keep]             stop the environment and delete it
@@ -81,7 +82,9 @@ func run(args []string, stderr io.Writer) (any, error) {
 		set.StringVar(&o.BDSVersion, "bds-version", DefaultBDSVersion, "server version, or latest")
 		set.StringVar(&o.BDSDir, "bds-dir", "", "use this unpacked server instead of downloading one")
 		set.StringVar(&o.Bot, "bot-name", "TestBot", "display name of the bot")
-		set.DurationVar(&o.Timeout, "timeout", 3*time.Minute, "limit for the server to boot and the bot to join")
+		set.BoolVar(&o.Viewer, "viewer", false, "also start a viewer, so that the bot can take screenshots")
+		set.StringVar(&o.ViewerDir, "viewer-dir", "", "built viewer folder of this repository (default $"+viewerDirEnv+", or viewer beside the folder of this program)")
+		set.DurationVar(&o.Timeout, "timeout", 3*time.Minute, "limit for the server to boot, the bot to join and the viewer to start")
 		m, err := parse(set, args, root, 0)
 		if err != nil {
 			return nil, err

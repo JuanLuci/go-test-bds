@@ -1,12 +1,15 @@
 package gotestbds
 
 import (
+	"bytes"
 	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/smell-of-curry/go-test-bds/gotestbds/actor"
+	"github.com/smell-of-curry/go-test-bds/gotestbds/instruction"
 )
 
 func TestExtractControlMessageRetainsWrapperBoundaries(t *testing.T) {
@@ -57,5 +60,27 @@ func TestHandleReceiveMessagePreservesChatAndTranslations(t *testing.T) {
 		if len(messages) != 1 || messages[0].Text != tt.want || !slices.Equal(messages[0].Parameters, tt.params) {
 			t.Errorf("HandleReceiveMessage(%q) recorded %#v, want %q with %v", tt.msg, messages, tt.want, tt.params)
 		}
+	}
+}
+
+// A screenshot without a viewer is part of a normal run. Reading like a failure,
+// it sent people looking for one.
+func TestMissingViewerIsNotLoggedAsAFailure(t *testing.T) {
+	var log bytes.Buffer
+	h := TestingHandler{logger: slog.New(slog.NewTextHandler(&log, nil))}
+
+	status, message, _ := Dispatch(t.Context(), instruction.DefaultPull(nil), nil, "screenshot", nil)
+	if status != StatusError {
+		t.Errorf("the caller has to learn that there is no picture, got %q", status)
+	}
+	h.logOutcome("screenshot", status, message)
+	if got := log.String(); !strings.Contains(got, "level=INFO") || !strings.Contains(got, "no viewer") || strings.Contains(got, "failed") {
+		t.Errorf("missing viewer: %s", got)
+	}
+
+	log.Reset()
+	h.logOutcome("screenshot", StatusError, "no canvas frame reached tick 7")
+	if got := log.String(); !strings.Contains(got, "level=ERROR") {
+		t.Errorf("a viewer that failed: %s", got)
 	}
 }

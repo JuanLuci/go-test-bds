@@ -62,6 +62,11 @@ type Config struct {
 		// CacheDir holds the gitignored pack/baseline cache. Empty defaults to
 		// <ArtifactDir>/.cache so artefacts and packs share one root.
 		CacheDir string
+		// PackDir holds the server's unpacked packs. Empty means CacheDir. A
+		// pack is kept by its id and version, so a pack that changes without a
+		// new version needs a folder that starts out empty. A recording's
+		// renderer only looks in CacheDir.
+		PackDir string
 		// BaselineTag pins Mojang/bedrock-samples (e.g. v1.26.50.4).
 		BaselineTag string
 		// AcceptServerPacks downloads the server's resource pack stack when
@@ -245,6 +250,9 @@ func applyEnv(c *Config) {
 	if v := os.Getenv("GOTESTBDS_VIEWER_CACHE"); v != "" {
 		c.Viewer.CacheDir = v
 	}
+	if v := os.Getenv("GOTESTBDS_VIEWER_PACK_DIR"); v != "" {
+		c.Viewer.PackDir = v
+	}
 	if v := os.Getenv("GOTESTBDS_VIEWER_BASELINE"); v != "" {
 		c.Viewer.BaselineTag = v
 	}
@@ -343,6 +351,7 @@ func applyFlags(c *Config) error {
 	viewerArtifacts := set.String("viewer-artifacts", c.Viewer.ArtifactDir, "directory for viewer artefacts")
 	viewerApp := set.String("viewer-app", c.Viewer.AppDir, "optional built viewer app directory to serve at /")
 	viewerCache := set.String("viewer-cache", c.Viewer.CacheDir, "gitignored cache for vanilla baseline and server packs")
+	viewerPackDir := set.String("viewer-pack-dir", c.Viewer.PackDir, "folder for the server's unpacked packs (default: the viewer cache)")
 	viewerBaseline := set.String("viewer-baseline", c.Viewer.BaselineTag, "pinned Mojang/bedrock-samples tag")
 	viewerPacks := set.Bool("viewer-packs", c.Viewer.AcceptServerPacks, "download server resource packs when the viewer is enabled")
 	viewerOffline := set.Bool("viewer-offline", c.Viewer.Offline, "use only the existing pack cache; never fetch")
@@ -389,6 +398,7 @@ func applyFlags(c *Config) error {
 	c.Viewer.ArtifactDir = *viewerArtifacts
 	c.Viewer.AppDir = *viewerApp
 	c.Viewer.CacheDir = *viewerCache
+	c.Viewer.PackDir = *viewerPackDir
 	c.Viewer.BaselineTag = *viewerBaseline
 	c.Viewer.AcceptServerPacks = *viewerPacks
 	c.Viewer.Offline = *viewerOffline

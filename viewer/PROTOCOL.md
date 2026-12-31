@@ -148,6 +148,7 @@ reach the bot and do not change the stream.
 | `stream` | absolute SSE URL | derived from `bot` | Used by the Vite dev server / tests |
 | `camera` | `follow` \| `first` \| `firstPerson` \| `orbit` | `firstPerson` | Initial camera mode. Capture harness opens with `camera=follow` so the bot body and surroundings are in frame; press **C** to cycle first-person → follow → orbit |
 | `bobbing` | `1` / `true` / `on` | off | Opt-in view bobbing in follow mode. Default off so goldens/captures stay deterministic |
+| `paint` | `demand` | off | Keep the meshes up to date but draw only when `window.__viewer.paint()` is called. Drawing without a graphics card takes every core; `--stills` opens the page this way |
 | `film` | `1` | off | Offline film render. The page does **not** open an EventSource. It fetches `GET /film/sse?bot=<name>` (finite SSE body, same bytes as `GET /stream`, streamed so a take is not one string) and applies frames from `window.__film` when `(tick - firstKeyframeTick) * 50` ms has arrived on the virtual clock. Hides the diagnostic overlay, caption, crosshair, loading screen, HUD, and name tags. The recording bot's player entity (`actor.rid`, including rids seen after a rejoin) is not drawn unless `showSelf=1`. `hide` is a comma-separated list of extra player names to omit. `lookahead=0` disables column lookahead (default on: in-camera columns are shown from the start of the window at their first version). Disables view bobbing. Paint is not throttled to 20 Hz. `Math.random` and the particle RNG are seeded |
 | `hud` | `1` | off | With `film=1`, keep the game HUD (chat, hotbar, JSON UI, waypoint strip) |
 | `nametags` | `1` | off | With `film=1`, keep in-scene name tags |
@@ -783,7 +784,7 @@ or clean errors when no viewer is attached — never a hang.
 
 | Instruction | Parameters | Data | No viewer |
 | --- | --- | --- | --- |
-| `screenshot` | `{"label":"","timeoutMs":30000}` | `{"path","width","height","bytes","tick"}` | errors: `viewer: no subscriber attached` |
+| `screenshot` | `{"label":"","timeoutMs":30000}` | `{"path","file","width","height","bytes","tick"}` | errors: `viewer: no subscriber attached` |
 | `viewerMark` | the `mark` frame's fields | none | succeeds, does nothing |
 | `pullArtifacts` | `{}` | `{"artifacts":[Artifact]}` | succeeds, returns `[]` |
 
@@ -933,6 +934,7 @@ node viewer/dist-capture/cli.cjs \
   --bot TestBot \
   [--width 1280] [--height 720] \
   [--max-segment-seconds 120] \  # cap whole-run recording length
+  [--stills] \                   # no video; stay until the stream closes
   [--browser /path/to/chromium] \
   [--log-level info]
 ```
@@ -964,6 +966,10 @@ node viewer/dist-capture/cli.cjs \
    one run webm and uploads it through `POST /artifact`. It never writes to the
    artefact directory itself, so paths are Go's to own and mean the same thing
    to every consumer.
+
+With `--stills` there is no recording, and neither `runEnd` nor
+`--max-segment-seconds` ends the harness. It serves captures until the stream
+closes.
 
 ### Artefact naming
 

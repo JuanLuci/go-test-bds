@@ -106,6 +106,12 @@ export interface HarnessOptions {
    * instead, which only works while the bot is still running.
    */
   videoOut?: string;
+  /**
+   * Take stills for as long as the bot runs and record nothing. Without it the
+   * harness belongs to one run: it ends at `runEnd` or after
+   * {@link maxSegmentSeconds}.
+   */
+  stills: boolean;
 }
 
 interface MarkState {
@@ -261,7 +267,9 @@ export async function runHarness(opts: HarnessOptions): Promise<void> {
 
   // Follow camera is the capture default so the bot body and its surroundings
   // are in frame; override with ?camera=first|orbit on a human URL.
-  const appUrl = `${opts.stream}/?bot=${encodeURIComponent(opts.bot)}&camera=follow`;
+  const appUrl =
+    `${opts.stream}/?bot=${encodeURIComponent(opts.bot)}&camera=follow` +
+    (opts.stills ? "&paint=demand" : "");
   const missingAssets = new MissingAssetResponses(appUrl);
   const mark: MarkState = {};
   const videoDir = mkdtempSync(join(tmpdir(), "gotestbds-capture-"));
@@ -272,10 +280,14 @@ export async function runHarness(opts: HarnessOptions): Promise<void> {
 
   let stillsCtx: BrowserContext = await browser.newContext({
     viewport: { width: opts.width, height: opts.height },
-    recordVideo: {
-      dir: videoDir,
-      size: { width: opts.width, height: opts.height },
-    },
+    ...(opts.stills
+      ? {}
+      : {
+          recordVideo: {
+            dir: videoDir,
+            size: { width: opts.width, height: opts.height },
+          },
+        }),
   });
   // Mutable holder so crash recovery can swap the live page without rewiring
   // every closure that captures `stillsPage` by value.
@@ -303,6 +315,9 @@ export async function runHarness(opts: HarnessOptions): Promise<void> {
   browser.on("disconnected", () => {
     browserDown = "browser disconnected";
     log.error("capture: browser disconnected");
+    // A recording still has a file to save. Without one there is nothing left
+    // to do, and staying would look like a viewer that works.
+    if (opts.stills) requestHarnessShutdown();
   });
 
   const wirePageListeners = (page: Page): void => {
@@ -603,14 +618,16 @@ export async function runHarness(opts: HarnessOptions): Promise<void> {
   );
   sse.onEvent = enqueue;
 
-  const capTimer = setTimeout(() => {
-    log.info(
-      `capture: max-segment-seconds=${opts.maxSegmentSeconds} reached; uploading run video`,
-    );
-    // Force end: close SSE so the main loop unwinds and finally uploads once.
-    sse.close();
-  }, opts.maxSegmentSeconds * 1000);
-  if (typeof capTimer.unref === "function") capTimer.unref();
+  const capTimer = opts.stills
+    ? undefined
+    : setTimeout(() => {
+        log.info(
+          `capture: max-segment-seconds=${opts.maxSegmentSeconds} reached; uploading run video`,
+        );
+        // Force end: close SSE so the main loop unwinds and finally uploads once.
+        sse.close();
+      }, opts.maxSegmentSeconds * 1000);
+  capTimer?.unref();
 
   // The runner kills this process once the bot exits, and the signal handler is
   // registered by the CLI before anything else exists, because a signal that
@@ -622,6 +639,9 @@ export async function runHarness(opts: HarnessOptions): Promise<void> {
   try {
     await stillsPage.goto(appUrl, { waitUntil: "domcontentloaded" });
     await waitForStillsReadiness(stillsPage, log);
+    // Whoever waits for the line below gets a viewer that is done with its
+    // expensive start, not one that competes with the bot for minutes.
+    if (opts.stills) await paintStill(stillsPage, Date.now() + 60_000, log);
     log.info(`capture: stills attached at ${appUrl}`);
     stillsReady = true;
     for (const p of pending) enqueue(p.type, p.data, p.at);
@@ -669,16 +689,19 @@ export async function runHarness(opts: HarnessOptions): Promise<void> {
       await sse.done.catch(() => undefined);
       await chain.catch(() => undefined);
       log.info("capture: stream closed");
-      await new Promise<void>((r) => setTimeout(r, TAIL_FLUSH_MS));
+      if (!opts.stills)
+        await new Promise<void>((r) => setTimeout(r, TAIL_FLUSH_MS));
     } finally {
       clearInterval(paintWatchdog);
     }
   } finally {
     clearTimeout(capTimer);
     setShutdownHandler(null);
-    await safe(log, async () => {
-      await uploadRunVideo("run");
-    });
+    if (opts.stills) rmSync(videoDir, { recursive: true, force: true });
+    else
+      await safe(log, async () => {
+        await uploadRunVideo("run");
+      });
     await browser.close().catch(() => undefined);
     const misses = missingAssets.summary();
     const report = `capture: viewer HTTP 404 summary ${JSON.stringify(misses)}`;
@@ -704,6 +727,12 @@ async function handleMark(
   if (frame.runId !== undefined) ctx.mark.runId = frame.runId;
   if (frame.suite !== undefined) ctx.mark.suite = frame.suite;
   if (frame.test !== undefined) ctx.mark.test = frame.test;
+
+  if (ctx.opts.stills) {
+    if (frame.phase === "testEnd" && frame.status === "failed")
+      await uploadFailureStill(ctx.stillsPage, ctx.opts, ctx.mark, ctx.log);
+    return; // the rest times and ends the recording
+  }
 
   // Prefer emitter wall clock for suite bounds: lifecycle suiteStart used to
   // land at harness receipt time (often after a long suite when the mark was
@@ -881,11 +910,66 @@ async function withinCaptureDeadline<T>(
 }
 
 /**
+ * Draw a page that was opened with `paint=demand`.
+ *
+ * The first drawing is what makes the page load the models of the entities in
+ * view and move them to where they are, so it takes a second one to show them.
+ * @param page Playwright page displaying the bot state.
+ * @param deadline Absolute harness-clock deadline for the wait in between.
+ * @param log Capture diagnostics logger.
+ */
+export async function paintStill(
+  page: Pick<Page, "waitForFunction" | "evaluate">,
+  deadline: number,
+  log: Pick<Logger, "warn">,
+): Promise<void> {
+  const paint = () =>
+    page.evaluate(() => {
+      (
+        window as unknown as { __viewer?: { paint: () => void } }
+      ).__viewer?.paint();
+    });
+  await paint();
+  const timeout = Math.max(1, remainingCaptureMs(deadline));
+  await page
+    .waitForFunction(
+      (since) => {
+        const v = (
+          window as unknown as {
+            __viewer?: {
+              assetsSettled: boolean;
+              settled: boolean;
+              pendingModelLoads: number;
+            };
+          }
+        ).__viewer;
+        // Entities glide to their latest position for a moment.
+        return (
+          !!v &&
+          v.assetsSettled &&
+          v.settled &&
+          v.pendingModelLoads === 0 &&
+          performance.now() - since > 200
+        );
+      },
+      await page.evaluate(() => performance.now()),
+      { polling: 100, timeout },
+    )
+    .catch(() => {
+      log.warn(
+        `capture: scene not complete after ${timeout}ms; drawing anyway`,
+      );
+    });
+  await paint();
+}
+
+/**
  * Capture a ready frame while keeping all stages inside the caller's window.
  * @param stillsPage Playwright page displaying the bot state.
  * @param frame Requested tick and capture settings.
  * @param deadline Deadline computed at SSE arrival.
  * @param log Capture diagnostics logger.
+ * @param onDemand Whether the page only draws when asked to.
  * @returns screenshot bytes and their rendered tick.
  */
 export async function captureReadyFrame(
@@ -893,6 +977,7 @@ export async function captureReadyFrame(
   frame: CaptureFrame,
   deadline: number,
   log: Pick<Logger, "warn">,
+  onDemand = false,
 ): Promise<{ png: Buffer; tick: number }> {
   const minTick = frame.minTick;
   const reserve = Math.min(
@@ -987,6 +1072,15 @@ export async function captureReadyFrame(
     }
   }
 
+  if (onDemand)
+    await withinCaptureDeadline(deadline, "drawing", () =>
+      paintStill(
+        stillsPage,
+        Math.min(deadline - reserve, Date.now() + 5_000),
+        log,
+      ),
+    );
+
   const tick = await withinCaptureDeadline(deadline, "render tick", () =>
     stillsPage.evaluate(
       () => (window as unknown as { __viewer: { tick: number } }).__viewer.tick,
@@ -1028,6 +1122,7 @@ async function handleCapture(
       frame,
       deadline,
       log,
+      opts.stills,
     );
     await postArtifact(
       opts.stream,
@@ -1088,6 +1183,7 @@ async function uploadFailureStill(
         }
       ).__viewer?.flush(budgetMs);
     }, CAPTURE_FLUSH_BUDGET_MS);
+    if (opts.stills) await paintStill(page, Date.now() + 5_000, log);
     const tick = await page.evaluate(
       () =>
         (window as unknown as { __viewer?: { tick: number } }).__viewer?.tick ??

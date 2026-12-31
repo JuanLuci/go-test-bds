@@ -584,6 +584,7 @@ type UIDialogue struct {
 // Artifact is a captured screenshot or video segment.
 type Artifact struct {
 	Path       string `json:"path"`
+	File       string `json:"-"` // absolute path on this machine
 	Bytes      int    `json:"bytes"`
 	Kind       string `json:"kind,omitempty"`
 	Ext        string `json:"ext,omitempty"`

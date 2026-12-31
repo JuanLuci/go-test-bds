@@ -89,6 +89,10 @@ type Hub struct {
 	langStack *assets.Stack // stack the lang table was last built from
 }
 
+// ErrNoSubscriber answers a screenshot that nobody can take, which is the normal
+// case for a bot that runs without a viewer.
+var ErrNoSubscriber = errors.New("viewer: no subscriber attached")
+
 type botMeta struct {
 	tick      uint64
 	dimension int32
@@ -252,7 +256,7 @@ func (h *Hub) FormHover(botName string, index int) {
 
 // Capture requests a still from the harness attached to botName.
 //
-// Returns immediately with an error containing "no subscriber attached" when
+// Returns immediately with ErrNoSubscriber when
 // nobody is rendering — a test that asks for a frame with nobody watching must
 // fail fast rather than sit on a context deadline.
 //
@@ -271,7 +275,7 @@ func (h *Hub) Capture(ctx context.Context, botName, label string, minTick uint64
 	if s == nil || s.Attached() == 0 {
 		// Fail before waiting on ctx: a 20 s timeout here would change the
 		// test's verdict from "viewer missing" into "instruction hung".
-		return Artifact{}, fmt.Errorf("viewer: no subscriber attached")
+		return Artifact{}, ErrNoSubscriber
 	}
 
 	// Hand the harness this call's own deadline rather than letting it invent

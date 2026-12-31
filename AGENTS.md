@@ -188,6 +188,16 @@
   signal on Linux, a kill-on-close job on Windows). Only files BDS never writes
   may be hard-linked from the shared download, and on Windows not the executable:
   no link to a running program can be deleted there.
+- `env up --viewer` runs the capture harness with `--stills`: the plain harness
+  records one run and ends at `runEnd` or after 15 minutes, and an environment
+  outlives both. Server packs are cached by id and version, which an add-on under
+  development keeps while its files change, so each environment unpacks them into
+  its own `--viewer-pack-dir`; only the vanilla baseline is shared, and `up` fetches
+  it under a lock before any bot could.
+- A page that draws all the time on SwiftShader takes every core: two of them on
+  a four-core Windows machine stalled the bots for up to 53 seconds. `--stills`
+  therefore opens the page with `paint=demand`, which keeps the meshes up to date
+  and draws only for a still.
 - BDS works through its console in order and answers an unknown command by quoting
   it. `env exec` relies on both: it types a command that does not exist after the
   real one, and what was logged before that answer is the real one's output. Those
