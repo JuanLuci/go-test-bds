@@ -8,10 +8,13 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/sandertv/gophertunnel/minecraft/nbt"
 )
@@ -90,6 +93,17 @@ func fakeBDS() int {
 			}()
 		}
 	}()
+	if props["fake-stray"] == "true" {
+		// Nothing records this one, and nothing ends it with the server.
+		stray := exec.Command(os.Args[0], "-test.run=^TestHelperSleep$")
+		stray.Args[0] = "stray" // under its own name it would be another server
+		stray.Env = append(os.Environ(), "GOTESTBDS_TEST_SLEEP=1")
+		if err := stray.Start(); err != nil {
+			fmt.Println(err)
+			return 1
+		}
+	}
+	runs := 0
 	in := bufio.NewScanner(os.Stdin)
 	for in.Scan() {
 		if in.Text() == "stop" {
@@ -97,8 +111,33 @@ func fakeBDS() int {
 			return 0
 		}
 		fmt.Println("[INFO] console:", in.Text())
+		if body, ok := strings.CutPrefix(in.Text(), "scriptevent gotestbds:run "); ok {
+			runs++
+			fakeRun(body, strconv.Itoa(runs), props)
+		}
 	}
 	return 0
+}
+
+// fakeRun prints what the E2E pack prints about a run.
+func fakeRun(body, number string, props map[string]string) {
+	var request struct {
+		RunID string `json:"runId"`
+	}
+	_ = json.Unmarshal([]byte(body), &request)
+	time.Sleep(200 * time.Millisecond)
+	verdict, count := "PASS", "4 passed, 0 failed, 0 skipped"
+	switch number {
+	case props["fake-silent-run"]:
+		return
+	case props["fake-fail-run"]:
+		verdict, count = "FAIL chest: empty", "3 passed, 1 failed, 0 skipped"
+	case props["fake-skip-run"]:
+		count = "3 passed, 0 failed, 1 skipped"
+	case props["fake-foreign-run"]:
+		request.RunID = "somebody-else"
+	}
+	fmt.Printf("[INFO] [tests] run %s complete: %s\n[INFO] GOTESTBDS_E2E_RESULT: %s\n", request.RunID, count, verdict)
 }
 
 func writeLevelDat(world string) error {

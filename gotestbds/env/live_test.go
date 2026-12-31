@@ -26,21 +26,7 @@ func TestLiveFourEnvironments(t *testing.T) {
 		t.Skip("set GOTESTBDS_LIVE_BINARY and GOTESTBDS_LIVE_PACK to run against a real BDS")
 	}
 	root := t.TempDir()
-	cli := func(result any, args ...string) error {
-		cmd := exec.Command(binary, append([]string{"env", args[0], "--root", root}, args[1:]...)...)
-		out, err := cmd.Output()
-		if err != nil {
-			var exit *exec.ExitError
-			if errors.As(err, &exit) {
-				err = errors.New(strings.ReplaceAll(string(exit.Stderr), `\n`, "\n"))
-			}
-			return err
-		}
-		if result == nil {
-			return nil
-		}
-		return json.Unmarshal(out, result)
-	}
+	cli := commandLine(binary, root)
 	mustCLI := func(result any, args ...string) {
 		t.Helper()
 		if err := cli(result, args...); err != nil {
@@ -141,6 +127,26 @@ func TestLiveFourEnvironments(t *testing.T) {
 	mustCLI(&listed, "list")
 	if len(listed) != 0 {
 		t.Errorf("still listed: %+v", listed)
+	}
+}
+
+// commandLine returns a function that runs `gotestbds env` the way an agent
+// would, against one root, and decodes what it prints.
+func commandLine(binary, root string) func(result any, args ...string) error {
+	return func(result any, args ...string) error {
+		cmd := exec.Command(binary, append([]string{"env", args[0], "--root", root}, args[1:]...)...)
+		out, err := cmd.Output()
+		if err != nil {
+			var exit *exec.ExitError
+			if errors.As(err, &exit) {
+				err = errors.New(strings.ReplaceAll(string(exit.Stderr), `\n`, "\n"))
+			}
+			return err
+		}
+		if result == nil {
+			return nil
+		}
+		return json.Unmarshal(out, result)
 	}
 }
 

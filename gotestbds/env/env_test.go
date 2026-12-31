@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -108,19 +109,28 @@ func processes(info Info) []int {
 
 func requireGone(t *testing.T, info Info) {
 	t.Helper()
+	for _, what := range leftovers(info) {
+		t.Errorf("%s: %s", info.Name, what)
+	}
+}
+
+// leftovers lists what is still there of an environment that was taken down.
+func leftovers(info Info) []string {
+	var left []string
 	for _, pid := range processes(info) {
 		if _, err := startTime(pid); err == nil {
-			t.Errorf("%s: process %d is still running", info.Name, pid)
+			left = append(left, fmt.Sprintf("process %d is still running", pid))
 		}
 	}
 	for _, port := range []int{info.Ports.Server, info.Ports.ServerV6, info.Ports.Control} {
 		if portServed(port) {
-			t.Errorf("%s: port %d is still served", info.Name, port)
+			left = append(left, fmt.Sprintf("port %d is still served", port))
 		}
 	}
 	if _, err := os.Stat(info.Dir); !os.IsNotExist(err) {
-		t.Errorf("%s: folder is still there: %v", info.Name, err)
+		left = append(left, fmt.Sprintf("folder %s is still there: %v", info.Dir, err))
 	}
+	return left
 }
 
 // portServed reports whether a program still uses port. Binding its TCP side
