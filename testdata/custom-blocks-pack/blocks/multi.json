@@ -17,7 +17,10 @@
       }
     },
     "components": {
-      "minecraft:light_dampening": 15
+      "minecraft:light_dampening": 15,
+      "minecraft:movable": {
+        "movement_type": "immovable"
+      }
     }
   }
 }
