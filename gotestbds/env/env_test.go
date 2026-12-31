@@ -364,6 +364,32 @@ func TestDownSparesAReusedProcessID(t *testing.T) {
 	}
 }
 
+// A process that is already ending may refuse to be killed. Windows says "access
+// is denied" then, which is no reason to leave the environment behind.
+func TestKillOfAnEndingProcess(t *testing.T) {
+	for range 20 {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestHelperSleep$")
+		cmd.Env = append(os.Environ(), "GOTESTBDS_TEST_SLEEP=1")
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		id, err := identify(cmd.Process.Pid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var kills sync.WaitGroup
+		for range 8 {
+			kills.Go(func() {
+				if err := id.kill(); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		kills.Wait()
+		_ = cmd.Wait()
+	}
+}
+
 func TestHelperSleep(*testing.T) {
 	if os.Getenv("GOTESTBDS_TEST_SLEEP") != "" {
 		time.Sleep(time.Minute)
