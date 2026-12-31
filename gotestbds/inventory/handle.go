@@ -103,16 +103,14 @@ func (source *Handle) ID() uint32 {
 	return source.containerID
 }
 
-// Spend spends one item from the slot.
+// Spend takes one item from the slot, as the server does when it is used up.
 // this function is only for internal usage.
-func (source *Handle) Spend(slot int) bool {
-	it, err := source.inv.Item(slot)
+func (source *Handle) Spend(slot int) error {
+	it, err := source.ItemInstance(slot)
 	if err != nil {
-		return false
+		return err
 	}
-
-	_ = source.inv.SetItem(slot, it.Grow(-1))
-	return !it.Empty()
+	return source.SetItem(slot, resize(it, int(it.Stack.Count)-1))
 }
 
 // Item ...

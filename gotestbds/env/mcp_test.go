@@ -270,9 +270,17 @@ func TestLiveMCP(t *testing.T) {
 	a.must("place_block", with(object{"pos": object{"x": 0, "y": 200, "z": 2}}))
 	says("Successfully found the block", "testforblock 0 200 2 bookshelf")
 
-	// The add-on's chest asks a question on first use.
+	// The add-on's chest is a block like any other, and asks a question on first
+	// use.
 	chest := object{"x": 2, "y": 200, "z": 0}
-	says("Block placed", "setblock 2 200 0 example:chest")
+	run("clear TestBot")
+	says("Gave", "give TestBot example:chest 1")
+	eventually("the chest to reach the bot's hand", func() (string, bool) {
+		items := a.must("get_inventory", with(nil))
+		return items, strings.Contains(items, "example:chest")
+	})
+	a.must("place_block", with(object{"pos": chest}))
+	says("Successfully found the block", "testforblock 2 200 0 example:chest")
 	eventually("the chest to reach the bot", func() (string, bool) {
 		block := a.must("look_at_block", with(object{"pos": chest}))
 		return block, strings.Contains(block, `"example:chest"`)

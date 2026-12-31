@@ -14,12 +14,12 @@ func StackToItem(it protocol.ItemStack) item.Stack {
 		t = block.Air{}
 	}
 	if it.BlockRuntimeID > 0 {
-		// It shouldn't matter if it (for whatever reason) wasn't able to get the block runtime ID,
-		// since on the next line, we assert that the block is an item. If it didn't succeed, it'll
-		// return air anyway.
-		b, _ := world.BlockByRuntimeID(uint32(it.BlockRuntimeID))
-		if t, ok = b.(world.Item); !ok {
-			t = block.Air{}
+		// The ID is a hash unless block-network-ids-are-hashes is off, and then it
+		// is no index into this table. The item found by its own ID stands then.
+		if b, found := world.BlockByRuntimeID(uint32(it.BlockRuntimeID)); found {
+			if i, isItem := b.(world.Item); isItem {
+				t = i
+			}
 		}
 	}
 	//noinspection SpellCheckingInspection
