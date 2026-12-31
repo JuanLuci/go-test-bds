@@ -25,6 +25,7 @@ import (
 	"github.com/smell-of-curry/go-test-bds/gotestbds/assets"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/control"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/env"
+	"github.com/smell-of-curry/go-test-bds/gotestbds/mcpserver"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/skinfile"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/viewer"
 )
@@ -39,6 +40,10 @@ func main() {
 	// read or create a config.toml.
 	if len(os.Args) > 1 && os.Args[1] == "env" {
 		os.Exit(env.Main(os.Args[2:], os.Stdout, os.Stderr))
+	}
+	// `mcp` offers the same to an agent, and keeps stdout for the protocol.
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		os.Exit(mcpserver.Main(os.Args[2:], os.Stderr))
 	}
 
 	exitCode := 0

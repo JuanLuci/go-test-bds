@@ -3,6 +3,8 @@ package instruction
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/smell-of-curry/go-test-bds/gotestbds/viewer"
 )
@@ -55,6 +57,11 @@ func (pull *Pull) Instruction(name string) (Instruction, bool) {
 		return nil, false
 	}
 	return f(), true
+}
+
+// Names lists the registered instructions in alphabetical order.
+func (pull *Pull) Names() []string {
+	return slices.Sorted(maps.Keys(pull.pull))
 }
 
 // Register registers Instructions.

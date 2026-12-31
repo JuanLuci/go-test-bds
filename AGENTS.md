@@ -186,3 +186,7 @@
   real one, and what was logged before that answer is the real one's output. Those
   marker lines never reach `logs.bds`. A script's answer to `scriptevent` comes later
   than the command's own.
+- `gotestbds mcp` (package `gotestbds/mcpserver`) only wraps `gotestbds/env`. Stdout
+  belongs to the protocol, so nothing may print there. A tool must not choose a
+  program to run: that is why `--bds-dir` is a flag and not a parameter. The bot
+  ignores parameters it does not know, so `bot_action` checks their names first.
