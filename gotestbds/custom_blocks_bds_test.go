@@ -70,16 +70,17 @@ func testCustomBlocksAgainstBDS(t *testing.T, dir string, hashed bool) {
 
 	fleet, leave := joinBDS(t, ctx, srv, "BlockBot")
 	var state struct {
-		Position struct{ X, Y, Z float64 } `json:"position"`
+		Position struct{ X, Z float64 } `json:"position"`
 	}
 	runData(t, ctx, fleet, "BlockBot", "getState", nil, &state)
 
 	cells := blockCells()
 	for i := range cells {
-		// Leave a gap around each block so neighbours cannot change its states.
+		// Above the flat world's surface at -60. The gaps keep neighbours from
+		// changing each other's states.
 		cells[i].pos = cube.Pos{
 			int(state.Position.X) + 2*(i%8) - 8,
-			int(state.Position.Y) + 4 + 2*(i/64),
+			-50 + 2*(i/64),
 			int(state.Position.Z) + 2*(i/8%8) - 8,
 		}
 	}
@@ -89,9 +90,9 @@ func testCustomBlocksAgainstBDS(t *testing.T, dir string, hashed bool) {
 		srv.command(t, fmt.Sprintf("testforblock %d %d %d %s", p[0], p[1], p[2], spec))
 	}
 	for _, c := range cells {
-		found := fmt.Sprintf(`found the block at %d, ?%d, ?%d`, c.pos[0], c.pos[1], c.pos[2])
-		if !srv.waitFor(found, 20*time.Second) {
-			t.Fatalf("server did not confirm %s\n%s", blockSpec(c), srv.tail(40))
+		at := fmt.Sprintf(`block at %d, ?%d, ?%d\b`, c.pos[0], c.pos[1], c.pos[2])
+		if line := srv.waitFor(at, 20*time.Second); !strings.Contains(line, "Successfully found") {
+			t.Fatalf("server did not confirm %s at %v: %q\n%s", blockSpec(c), c.pos, line, srv.tail(6))
 		}
 	}
 
@@ -344,7 +345,7 @@ func startBDS(t *testing.T, src string, hashed bool) *bds {
 		"server-port": fmt.Sprint(srv.port), "server-portv6": fmt.Sprint(freePort(t)),
 		"enable-lan-visibility": "false", "level-type": "FLAT", "gamemode": "creative",
 		"difficulty": "peaceful", "view-distance": "5", "content-log-console-output-enabled": "true",
-		"content-log-file-enabled":      "true",
+		"content-log-file-enabled":     "true",
 		"block-network-ids-are-hashes": fmt.Sprint(hashed),
 	})
 
@@ -384,7 +385,7 @@ func startBDS(t *testing.T, src string, hashed bool) *bds {
 		_ = cmd.Wait()
 		timer.Stop()
 	})
-	if !srv.waitFor(`Server started`, 2*time.Minute) {
+	if srv.waitFor(`Server started`, 2*time.Minute) == "" {
 		t.Fatalf("server did not start\n%s", srv.tail(80))
 	}
 	return srv
@@ -397,17 +398,22 @@ func (s *bds) command(t *testing.T, line string) {
 	}
 }
 
-func (s *bds) waitFor(pattern string, timeout time.Duration) bool {
+// waitFor returns the first line of output matching pattern, or "" on timeout.
+func (s *bds) waitFor(pattern string, timeout time.Duration) string {
 	re := regexp.MustCompile(pattern)
 	for deadline := time.Now().Add(timeout); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		s.mu.Lock()
-		ok := slices.ContainsFunc(s.lines, re.MatchString)
+		i := slices.IndexFunc(s.lines, re.MatchString)
+		line := ""
+		if i >= 0 {
+			line = s.lines[i]
+		}
 		s.mu.Unlock()
-		if ok {
-			return true
+		if line != "" {
+			return line
 		}
 	}
-	return false
+	return ""
 }
 
 func (s *bds) tail(n int) string {
