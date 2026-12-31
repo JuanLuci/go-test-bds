@@ -461,6 +461,14 @@ export const protocolSuite: TestSuite = defineSuite({
       name: "intentional rejoin replaces the old player session",
       timeoutMs: seconds(100),
       async run(ctx) {
+        const items = ctx.bot.player.getComponent(
+          "minecraft:inventory",
+        )?.container;
+        assertDefined(items, "player should have an inventory");
+        const { id } = ctx.bot.player;
+        ctx.bot.player.addTag("gotestbds:rejoin");
+        items.setItem(5, new ItemStack("minecraft:diamond", 3));
+
         const returned = await ctx.bot.rejoin({
           actionTimeoutMs: seconds(15),
           leaveTimeoutMs: seconds(30),
@@ -469,6 +477,14 @@ export const protocolSuite: TestSuite = defineSuite({
         ctx.bots[0] = returned;
         const state = await returned.getState({ timeoutMs: seconds(15) });
         assertDefined(state.position, "the replacement client answers actions");
+
+        // A new session, but the same player with everything it had.
+        const { player } = returned;
+        assertEquals(player.id, id, "player id");
+        assert(player.removeTag("gotestbds:rejoin"), "the tag should be kept");
+        const kept = player.getComponent("minecraft:inventory")?.container;
+        assertEquals(kept?.getItem(5)?.amount, 3, "items in slot 5");
+        kept?.setItem(5, undefined);
       },
     },
   ],

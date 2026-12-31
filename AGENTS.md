@@ -54,9 +54,10 @@
   type 37, not as a chest, and takes `ContainerLevelEntity` in stack requests.
   Unlike the player inventory, BDS does push Script API writes to a block's
   container to a client that has it open.
-- `Bot.rejoin` comes back as a **different player**: BDS identifies an offline
-  client by `SelfSignedID`, which is random on every dial, so tags, inventory and
-  spawn position do not carry over. For its first moments the bot also believes it
+- BDS identifies an offline client by `ClientData.SelfSignedID`, not by its
+  identity UUID. `main.go` derives it from the bot's name; left empty, the dialer
+  picks a random one and every connection is a new player without its tags and
+  inventory. For its first moments after joining the bot believes it
   is at y=32769, where an early `lookAt` aims straight down; wait until `getState`
   agrees with the server before acting.
 - A `MovePlayer` handler is what applies server-side teleports (`Player.teleport`,

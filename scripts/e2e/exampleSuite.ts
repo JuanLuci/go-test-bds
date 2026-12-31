@@ -3,7 +3,6 @@ import {
   type Container,
   ItemStack,
   type Vector3,
-  world,
 } from "@minecraft/server";
 import {
   assert,
@@ -277,7 +276,6 @@ export const exampleSuite: TestSuite = defineSuite({
       },
     },
     {
-      // Last: the bot that comes back is a new player to the server.
       name: "leaving with the chest open loses and copies nothing",
       timeoutMs: seconds(100),
       async run(ctx) {
@@ -285,23 +283,17 @@ export const exampleSuite: TestSuite = defineSuite({
         await use(ctx.bot, chest);
         await move(ctx.bot, 2, own(0), inBlock(4));
 
-        // What the bot leaves with. It is not checked after the return, because
-        // BDS takes a bot that reconnects for a new player.
-        let taken = "";
-        const leaving = world.beforeEvents.playerLeave.subscribe(
-          ({ player }) => {
-            const items = player.getComponent("minecraft:inventory")?.container;
-            if (player.name === ctx.bot.name && items) taken = contents(items);
-          },
-        );
-        ctx.track(() => world.beforeEvents.playerLeave.unsubscribe(leaving));
         const returned = await ctx.bot.rejoin({
           leaveTimeoutMs: seconds(30),
           joinTimeoutMs: seconds(45),
         });
         ctx.bots[0] = returned;
         await standBetween(returned);
-        assertEquals(taken, "0: 3 minecraft:emerald", "bot on leaving");
+        assertEquals(
+          contents(inventoryOf(returned)),
+          "0: 3 minecraft:emerald",
+          "bot after coming back",
+        );
         const stored = containerOf(chest);
         assertEquals(contents(stored), "4: 2 minecraft:emerald", "chest");
 
@@ -315,7 +307,7 @@ export const exampleSuite: TestSuite = defineSuite({
         assertEquals(
           contents(inventoryOf(returned)),
           "10: 2 minecraft:emerald",
-          "bot after coming back",
+          "bot after taking them out",
         );
       },
     },
