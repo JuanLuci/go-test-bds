@@ -1,5 +1,8 @@
 # go-test-bds
 
+> **Fork status:** work in progress on the `dev` branch, aimed at letting several AI agents test Bedrock add-ons at once.
+> It builds on [smell-of-curry/go-test-bds](https://github.com/smell-of-curry/go-test-bds), including changes still under review there.
+
 A headless Minecraft Bedrock client. It joins your server, plays it like a
 player, and renders what that client sees. In a browser, or as a 60 fps
 video, on a machine with no Minecraft installed.
