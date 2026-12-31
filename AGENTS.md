@@ -66,9 +66,10 @@
 - BDS identifies an offline client by `ClientData.SelfSignedID`, not by its
   identity UUID. `main.go` derives it from the bot's name; left empty, the dialer
   picks a random one and every connection is a new player without its tags and
-  inventory. For its first moments after joining the bot believes it
-  is at y=32769, where an early `lookAt` aims straight down; wait until `getState`
-  agrees with the server before acting.
+  inventory.
+- `StartGame` gives a player new to BDS a height near y=32768. The real one comes
+  in `Respawn` with state `ReadyToSpawn`, before the spawn. Both packets give the
+  eyes, 1.62 above the feet that `Actor.Position` means.
 - A `MovePlayer` handler is what applies server-side teleports (`Player.teleport`,
   `/tp`, portals). Physics is also frozen while the bot's own chunk is missing —
   simulating against an absent world reads it as air and walks the bot out

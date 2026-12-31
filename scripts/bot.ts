@@ -1,4 +1,4 @@
-import { type Player, type Vector3, world } from "@minecraft/server";
+import { type Player, system, type Vector3, world } from "@minecraft/server";
 import { runAction, runActionForData, type RunActionOptions } from "./client";
 
 /** Options for {@link Bot.screenshot}. */
@@ -32,7 +32,21 @@ import type {
   MovementInput,
   ViewerMarkParams,
 } from "./types";
-import { TimeoutError, waitForValue, type WaitOptions } from "./wait";
+import { msToTicks } from "./protocol";
+import {
+  ticks,
+  TimeoutError,
+  waitFor,
+  waitForValue,
+  type WaitOptions,
+} from "./wait";
+
+/**
+ * How far apart the bot and the server may place it, per axis in blocks, and
+ * still agree. Less than the 1.62 between its feet and its eyes. More than the
+ * height a bot gains on a custom block, which it takes for a full cube.
+ */
+const POSITION_TOLERANCE = 1.05;
 
 /** Options for a single form click ({@link Bot.clickButton} / {@link Bot.clickButtonAt}). */
 export interface FormClickOptions extends RunActionOptions {
@@ -119,17 +133,21 @@ export class Bot {
   }
 
   /**
-   * Waits for a bot with the given name to be online, then wraps it.
+   * Waits for a bot with the given name to be online and to know where it is,
+   * then wraps it.
    *
    * @param name Exact player name the bot connects with.
    * @param options Timeout and poll interval for the wait.
    * @returns The connected bot.
-   * @throws {TimeoutError} if no such player joins before the deadline.
+   * @throws {TimeoutError} if no such player joins before the deadline, or it
+   * still places itself elsewhere than the server does.
    */
   static async waitForJoin(
     name: string,
     options: WaitOptions = {},
   ): Promise<Bot> {
+    const deadline =
+      system.currentTick + msToTicks(options.timeoutMs ?? 60_000);
     const player = await waitForValue(
       () => world.getAllPlayers().find((p) => p.name === name),
       {
@@ -138,11 +156,42 @@ export class Bot {
         ...options,
       },
     );
-    return new Bot(player);
+    const bot = new Bot(player);
+    await bot.waitForPosition(deadline, options.intervalMs);
+    return bot;
   }
 
   /**
-   * Request a reconnect and return a wrapper for the next initial spawn.
+   * Waits until the bot and the server place it in the same spot.
+   *
+   * @param deadline Tick to give up at.
+   * @param intervalMs Delay between polls, in milliseconds.
+   */
+  private async waitForPosition(
+    deadline: number,
+    intervalMs?: number,
+  ): Promise<void> {
+    const timeoutMs = () => ticks(Math.max(1, deadline - system.currentTick));
+    await waitFor(
+      async () => {
+        const { position } = await this.getState({ timeoutMs: timeoutMs() });
+        const { location } = this.player;
+        return (["x", "y", "z"] as const).every(
+          (axis) =>
+            Math.abs(position[axis] - location[axis]) <= POSITION_TOLERANCE,
+        );
+      },
+      {
+        timeoutMs: timeoutMs(),
+        intervalMs,
+        description: `bot "${this.name}" to be where the server has it`,
+      },
+    );
+  }
+
+  /**
+   * Request a reconnect and return a wrapper for the next initial spawn, once
+   * the bot knows where it is.
    * Leave and rejoin can both happen between two polls of player.isValid.
    * Subscribe first so a fast reconnect cannot erase the evidence of leaving.
    * @param options Action, disconnect and replacement-spawn deadlines in ms.
@@ -187,14 +236,18 @@ export class Bot {
           timeoutMs: options.leaveTimeoutMs ?? 10_000,
           description: "the original player leave event",
         });
+        const joinTimeoutMs = options.joinTimeoutMs ?? 90_000;
+        const deadline = system.currentTick + msToTicks(joinTimeoutMs);
         const player = await waitForValue(
           () => (replacement?.isValid ? replacement : undefined),
           {
-            timeoutMs: options.joinTimeoutMs ?? 90_000,
+            timeoutMs: joinTimeoutMs,
             description: "the same client's replacement initial spawn",
           },
         );
-        return new Bot(player, this.defaults);
+        const bot = new Bot(player, this.defaults);
+        await bot.waitForPosition(deadline);
+        return bot;
       } finally {
         world.afterEvents.playerSpawn.unsubscribe(spawn);
       }

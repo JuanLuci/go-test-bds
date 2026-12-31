@@ -49,6 +49,8 @@ export interface FakePlayer {
   id: string;
   name: string;
   isValid: boolean;
+  /** Where the server has the player. */
+  location: { x: number; y: number; z: number };
   sendMessage(message: string): void;
   readonly messages: string[];
 }
@@ -69,6 +71,7 @@ export function createFakePlayer(
     id,
     name,
     isValid: true,
+    location: { x: 0, y: 0, z: 0 },
     messages,
     sendMessage(message: string) {
       messages.push(message);

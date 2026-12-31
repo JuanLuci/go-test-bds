@@ -15,6 +15,7 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft"
 	"github.com/sandertv/gophertunnel/minecraft/protocol/login"
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
+	"github.com/smell-of-curry/go-test-bds/gotestbds/entity"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/world"
 )
 
@@ -284,7 +285,7 @@ func TestFindPathUnloadedWorldTerminates(t *testing.T) {
 }
 
 type navStubConn struct {
-	pos mgl32.Vec3
+	pos mgl32.Vec3 // Feet.
 }
 
 func (c navStubConn) IdentityData() login.IdentityData {
@@ -299,7 +300,7 @@ func (c navStubConn) GameData() minecraft.GameData {
 		EntityRuntimeID: 1,
 		EntityUniqueID:  1,
 		ChunkRadius:     8,
-		PlayerPosition:  c.pos,
+		PlayerPosition:  c.pos.Add(mgl32.Vec3{0, entity.EyeOffset}),
 	}
 }
 
