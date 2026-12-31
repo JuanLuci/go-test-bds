@@ -96,10 +96,13 @@ export interface GetBlock {
   pos: Pos;
 }
 
+/** GetContainer returns the slots of the container the bot has open, or null when none is open. */
+export interface GetContainer {}
+
 /** GetForm returns the currently open form without consuming it. */
 export interface GetForm {}
 
-/** GetInventory returns the bot's inventory contents. The answer is the client-side mirror: what the server has actually sent this bot. BDS does not push inventory writes a script makes through the Script API (Container.setItem/addItem/swapItems, EntityEquippable.setEquipment) to the client at all — only a real inventory transaction, such as the /give and /replaceitem commands or a player-driven move, resyncs the window. Tests that need the mirror to catch up should force that resync server-side; the TypeScript Bot wrapper does it for them in getInventory. */
+/** GetInventory returns the bot's inventory contents. The answer is the client-side mirror: what the server has actually sent this bot, with the bot's own moves applied. BDS does not push inventory writes a script makes through the Script API (Container.setItem/addItem/swapItems, EntityEquippable.setEquipment) to the client at all — only a real inventory transaction, such as the /give and /replaceitem commands or a player-driven move, resyncs the window. Tests that need the mirror to catch up should force that resync server-side; the TypeScript Bot wrapper does it for them in getInventory. */
 export interface GetInventory {}
 
 /** GetInventoryReceipts starts, reads or stops a bounded client packet receipt trace for one namespaced item. */
@@ -321,6 +324,7 @@ export type InstructionAction =
   | "editSign"
   | "emote"
   | "getBlock"
+  | "getContainer"
   | "getForm"
   | "getInventory"
   | "getInventoryReceipts"
@@ -376,6 +380,7 @@ export interface InstructionParametersByAction {
   editSign: EditSign;
   emote: Emote;
   getBlock: GetBlock;
+  getContainer: GetContainer;
   getForm: GetForm;
   getInventory: GetInventory;
   getInventoryReceipts: GetInventoryReceipts;
@@ -432,6 +437,7 @@ export type InstructionPayload =
   | { action: "editSign"; parameters: EditSign }
   | { action: "emote"; parameters: Emote }
   | { action: "getBlock"; parameters: GetBlock }
+  | { action: "getContainer"; parameters: GetContainer }
   | { action: "getForm"; parameters: GetForm }
   | { action: "getInventory"; parameters: GetInventory }
   | { action: "getInventoryReceipts"; parameters: GetInventoryReceipts }

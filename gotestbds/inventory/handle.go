@@ -2,7 +2,6 @@ package inventory
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/df-mc/dragonfly/server/item"
 	"github.com/df-mc/dragonfly/server/item/inventory"
@@ -15,13 +14,16 @@ type Handle struct {
 	inv *inventory.Inventory
 	// stackIds is used to map item.Stack to its network id.
 	stackIds []int32
-	// raw holds each slot exactly as the server sent it.
+	// raw holds each slot in its wire form, with the bot's own moves applied.
 	//
 	// The decoded item.Stack is only as good as the bot's local item table: an
 	// item the table does not know (a custom one, or any item at all when the
 	// server's item IDs are numbered differently) decodes to air and disappears.
 	// The wire form still names it, so keep it.
 	raw []protocol.ItemStack
+	// confirmed holds each slot as the server last left it, without the moves it
+	// has not answered yet. A rejected move goes back to it.
+	confirmed []protocol.ItemInstance
 	// containerID is an id of the inventory.
 	containerID  uint32
 	actionWriter ActionWriter
@@ -57,6 +59,7 @@ func NewHandle(size int, containerID uint32, actionWriter ActionWriter) *Handle 
 		inv:          inventory.New(size, nil),
 		stackIds:     make([]int32, size),
 		raw:          make([]protocol.ItemStack, size),
+		confirmed:    make([]protocol.ItemInstance, size),
 		containerID:  containerID,
 		actionWriter: actionWriter,
 	}
@@ -65,9 +68,16 @@ func NewHandle(size int, containerID uint32, actionWriter ActionWriter) *Handle 
 // SetItem sets item in the slot passed, this function should not be called from anything other than the packet handler.
 // For inventory interactions call Move, Swap or Drop.
 func (source *Handle) SetItem(slot int, it protocol.ItemInstance) error {
-	s := internal.StackToItem(it.Stack)
-	err := source.inv.SetItem(slot, s)
-	if err != nil {
+	if err := source.set(slot, it); err != nil {
+		return err
+	}
+	source.confirmed[slot] = it
+	return nil
+}
+
+// set changes what the bot believes a slot holds, in every form it is kept in.
+func (source *Handle) set(slot int, it protocol.ItemInstance) error {
+	if err := source.inv.SetItem(slot, internal.StackToItem(it.Stack)); err != nil {
 		return err
 	}
 	// synchronizing network id's.
@@ -76,8 +86,8 @@ func (source *Handle) SetItem(slot int, it protocol.ItemInstance) error {
 	return nil
 }
 
-// RawStack returns a slot as the server sent it, before the bot's item table
-// had a say in what it is.
+// RawStack returns the wire form of a slot, before the bot's item table had a
+// say in what it is.
 //
 // @param slot The slot to read.
 // @returns the wire form of the slot, zeroed when the slot is out of range.
@@ -147,23 +157,14 @@ func (source *Handle) String() string {
 
 // ItemInstance returns protocol.ItemInstance.
 //
-// Prefers the stack the server sent. Rebuilding through the local item table
+// It is the wire form, never one rebuilt through the local item table: that
 // turns an unknown network id into air, and BDS then rejects the click because
 // the held stack does not match the hotbar slot.
 func (source *Handle) ItemInstance(slot int) (protocol.ItemInstance, error) {
-	s, err := source.stack(slot)
-	if err != nil {
+	if _, err := source.inv.Item(slot); err != nil {
 		return protocol.ItemInstance{}, err
 	}
-	if slot >= 0 && slot < len(source.raw) && source.raw[slot].ItemType.NetworkID != 0 {
-		return protocol.ItemInstance{
-			StackNetworkID: s.id,
-			Stack:          source.raw[slot],
-		}, nil
-	}
-	it := internal.InstanceFromItem(s.s)
-	it.StackNetworkID = s.id
-	return it, nil
+	return protocol.ItemInstance{StackNetworkID: source.stackIds[slot], Stack: source.raw[slot]}, nil
 }
 
 // Slots ...
@@ -185,32 +186,23 @@ func (source *Handle) slotInfo(slot int) protocol.StackRequestSlotInfo {
 	}
 }
 
-// stack ...
-func (source *Handle) stack(slot int) (stack, error) {
-	it, err := source.Item(slot)
-	if err != nil {
-		return stack{}, err
+// resize returns the stack with another count, or an empty slot for none.
+func resize(it protocol.ItemInstance, count int) protocol.ItemInstance {
+	if count <= 0 {
+		return protocol.ItemInstance{}
 	}
-	return stack{
-		s:  it,
-		id: source.stackIds[slot],
-	}, nil
+	it.Stack.Count = uint16(count)
+	return it
 }
 
 // newWriter creates new History writer.
-func (*Handle) newWriter() (setItem func(slot int, it stack, handle *Handle) error, changes *History) {
+func (*Handle) newWriter() (setItem func(slot int, it protocol.ItemInstance, handle *Handle) error, changes *History) {
 	changes = &History{}
-	setItem = func(slot int, it stack, handle *Handle) error {
-		oldItem, _ := handle.Item(slot)
-		err := handle.inv.SetItem(slot, it.s)
-		if err != nil {
+	setItem = func(slot int, it protocol.ItemInstance, handle *Handle) error {
+		if err := handle.set(slot, it); err != nil {
 			return err
 		}
-
-		oldId := handle.stackIds[slot]
-		handle.stackIds[slot] = it.id
-		changes.writeChange(slot, oldItem, oldId, handle)
-
+		changes.operations = append(changes.operations, change{slot: slot, it: it, handle: handle})
 		return nil
 	}
 	return setItem, changes
@@ -220,16 +212,16 @@ func (*Handle) newWriter() (setItem func(slot int, it stack, handle *Handle) err
 func (source *Handle) DropItem(slot, count int) error {
 	setItem, changes := source.newWriter()
 
-	it, err := source.stack(slot)
+	it, err := source.ItemInstance(slot)
 	if err != nil {
 		return fmt.Errorf("error dropping item (err: %w)", err)
 	}
 
-	_ = setItem(slot, it.Grow(-count), source)
 	action := &protocol.DropStackRequestAction{}
 	action.Count = byte(count)
 	action.Source = source.slotInfo(slot)
 
+	_ = setItem(slot, resize(it, int(it.Stack.Count)-count), source)
 	source.actionWriter.WriteInventoryAction(action, changes)
 	return nil
 }
@@ -238,13 +230,11 @@ func (source *Handle) DropItem(slot, count int) error {
 func (source *Handle) Move(sourceSlot, destinationSlot, count int, destination *Handle) error {
 	setItem, changes := source.newWriter()
 
-	it, err := source.stack(sourceSlot)
+	it, err := source.ItemInstance(sourceSlot)
 	if err != nil {
 		return fmt.Errorf("error moving item (err: %w)", err)
 	}
-
-	left := it.Count() - count
-	err = setItem(destinationSlot, it.Grow(-left), destination)
+	target, err := destination.ItemInstance(destinationSlot)
 	if err != nil {
 		return fmt.Errorf("error moving item (err: %w)", err)
 	}
@@ -253,12 +243,10 @@ func (source *Handle) Move(sourceSlot, destinationSlot, count int, destination *
 	action.Count = byte(count)
 	action.Source = source.slotInfo(sourceSlot)
 	action.Destination = destination.slotInfo(destinationSlot)
-	action.Destination.StackNetworkID = 0
 
-	err = setItem(sourceSlot, it.Grow(-count), source)
-	if err != nil {
-		return err
-	}
+	// The server only accepts a move onto an occupied slot when the stacks merge.
+	_ = setItem(destinationSlot, resize(it, int(target.Stack.Count)+count), destination)
+	_ = setItem(sourceSlot, resize(it, int(it.Stack.Count)-count), source)
 
 	source.actionWriter.WriteInventoryAction(action, changes)
 	return nil
@@ -269,12 +257,12 @@ func (source *Handle) Move(sourceSlot, destinationSlot, count int, destination *
 func (source *Handle) Swap(sourceSlot, destinationSlot int, destination *Handle) error {
 	setItem, changes := source.newWriter()
 
-	it1, err := source.stack(sourceSlot)
+	it1, err := source.ItemInstance(sourceSlot)
 	if err != nil {
 		return fmt.Errorf("error swapping item (err: %w)", err)
 	}
 
-	it2, err := destination.stack(destinationSlot)
+	it2, err := destination.ItemInstance(destinationSlot)
 	if err != nil {
 		return fmt.Errorf("error swapping item (err: %w)", err)
 	}
@@ -299,7 +287,7 @@ func (source *Handle) Destroy(slot, count int) {
 	action.Count = byte(count)
 	action.Source = source.slotInfo(slot)
 
-	_ = setItem(slot, stack{}, source)
+	_ = setItem(slot, protocol.ItemInstance{}, source)
 	source.actionWriter.WriteInventoryAction(action, changes)
 }
 
@@ -314,19 +302,33 @@ type NopActionWriter struct{}
 // WriteInventoryAction ...
 func (n NopActionWriter) WriteInventoryAction(_ protocol.StackRequestAction, _ *History) {}
 
-// History is a record of changes.
+// History is a record of the slots a request changes, as the bot predicts them.
 type History struct {
 	operations []change
 }
 
-// Revert reverts changes.
+// Revert puts every changed slot back to what the server last said it holds.
 func (c *History) Revert() {
-	slices.Reverse(c.operations)
 	for _, op := range c.operations {
-		handle := op.handle
-		slot := op.slot
-		_ = handle.inv.SetItem(slot, op.it.s)
-		handle.stackIds[slot] = op.it.id
+		_ = op.handle.set(op.slot, op.handle.confirmed[op.slot])
+	}
+}
+
+// Accept makes the changes final, with the counts and stack IDs the server
+// answered with.
+//
+// @param containers The slots from the response. The server names only slots the
+// request touched, so one that matches no recorded change is ignored.
+func (c *History) Accept(containers []protocol.StackResponseContainerInfo) {
+	for _, op := range c.operations {
+		it := op.it
+		if info, ok := op.answer(containers); ok {
+			it = resize(it, int(info.Count))
+			if info.Count > 0 {
+				it.StackNetworkID = info.StackNetworkID
+			}
+		}
+		_ = op.handle.SetItem(op.slot, it)
 	}
 }
 
@@ -335,35 +337,36 @@ func (c *History) Size() int {
 	return len(c.operations)
 }
 
-// stack ...
-type stack struct {
-	s  item.Stack
-	id int32
-}
-
-// Grow ...
-func (s stack) Grow(n int) stack {
-	s.s = s.s.Grow(n)
-	return s
-}
-
-// Count ...
-func (s stack) Count() int {
-	return s.s.Count()
-}
-
-// writeChange ...
-func (c *History) writeChange(slot int, it item.Stack, id int32, handle *Handle) {
-	c.operations = append(c.operations, change{
-		slot:   slot,
-		it:     stack{it, id},
-		handle: handle,
-	})
-}
-
-// change ...
+// change is one slot a request changes.
 type change struct {
-	slot   int
-	it     stack
+	slot int
+	// it is what the slot holds once the server accepts the request.
+	it     protocol.ItemInstance
 	handle *Handle
+}
+
+// answer finds what the server says about the changed slot.
+func (c change) answer(containers []protocol.StackResponseContainerInfo) (protocol.StackResponseSlotInfo, bool) {
+	container := playerContainer(c.handle.requestContainer(c.slot))
+	for _, info := range containers {
+		if playerContainer(info.Container.ContainerID) != container {
+			continue
+		}
+		for _, slot := range info.SlotInfo {
+			if int(slot.Slot) == c.slot {
+				return slot, true
+			}
+		}
+	}
+	return protocol.StackResponseSlotInfo{}, false
+}
+
+// playerContainer folds the names the player inventory goes by into one. They
+// number its slots alike, and a response need not use the name the request did.
+func playerContainer(id byte) byte {
+	switch id {
+	case protocol.ContainerHotBar, protocol.ContainerCombinedHotBarAndInventory:
+		return protocol.ContainerInventory
+	}
+	return id
 }

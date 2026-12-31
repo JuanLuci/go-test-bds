@@ -62,8 +62,8 @@ func (c *stackServerConn) Close() error {
 }
 
 // respond answers a request the way BDS does.
-func (c *stackServerConn) respond(id int32, status uint8) {
-	c.inbound <- &packet.ItemStackResponse{Responses: []protocol.ItemStackResponse{{Status: status, RequestID: id}}}
+func (c *stackServerConn) respond(id int32, status uint8, containers ...protocol.StackResponseContainerInfo) {
+	c.inbound <- &packet.ItemStackResponse{Responses: []protocol.ItemStackResponse{{Status: status, RequestID: id, ContainerInfo: containers}}}
 }
 
 // nextRequest returns the request the bot just sent.
@@ -125,10 +125,11 @@ func waitResult(t *testing.T, result <-chan error) error {
 	}
 }
 
-// slotCounts reads how many items the bot believes slots 0 and 1 hold.
+// slotCounts reads how many items the bot believes slots 0 and 1 hold, both as
+// getInventory reports them and as the bot uses them.
 func slotCounts(t *testing.T, b *bot.Bot) [2]int {
 	t.Helper()
-	var counts [2]int
+	var counts, reported [2]int
 	if err := execute(b, func(a *actor.Actor) error {
 		for slot := range counts {
 			it, err := a.Inventory().Item(slot)
@@ -137,9 +138,15 @@ func slotCounts(t *testing.T, b *bot.Bot) [2]int {
 			}
 			counts[slot] = it.Count()
 		}
+		for _, it := range collectInventoryItems(a, a.Inventory()) {
+			reported[it.Slot] = it.Count
+		}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
+	}
+	if reported != counts {
+		t.Fatalf("getInventory reports %v while the bot holds %v", reported, counts)
 	}
 	return counts
 }

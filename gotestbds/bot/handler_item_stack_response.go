@@ -18,7 +18,7 @@ func (*ItemStackResponseHandler) Handle(p packet.Packet, b *Bot, a *actor.Actor)
 		if response.Status != protocol.ItemStackResponseStatusOK {
 			err = &ItemStackRequestError{RequestID: response.RequestID, Status: response.Status}
 		}
-		b.settleItemStackRequest(response.RequestID, err)
+		b.settleItemStackRequest(response.RequestID, response.ContainerInfo, err)
 	}
 	return nil
 }

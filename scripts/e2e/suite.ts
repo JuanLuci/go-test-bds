@@ -1,4 +1,4 @@
-import { ItemStack, world } from "@minecraft/server";
+import { type Container, ItemStack, world } from "@minecraft/server";
 import { ActionFormData, MessageFormData } from "@minecraft/server-ui";
 import {
   assert,
@@ -7,6 +7,8 @@ import {
   assertEquals,
   assertEventually,
   assertNearPosition,
+  assertThrows,
+  type BotItemStack,
   defineSuite,
   InstructionError,
   runAction,
@@ -17,6 +19,23 @@ import {
 
 /** Name of the first bot. Must match the Go binary `--name` / GOTESTBDS_BOT_NAME. */
 export const BOT_NAME = "TestBot";
+
+/** Lists the filled slots the server has in a container. */
+function serverSlots(container: Container): string {
+  const slots: string[] = [];
+  for (let slot = 0; slot < container.size; slot++) {
+    const item = container.getItem(slot);
+    if (item) slots.push(`${slot}: ${item.amount} ${item.typeId}`);
+  }
+  return slots.join(", ");
+}
+
+/** Lists the filled slots the bot reports, written like {@link serverSlots}. */
+function botSlots(items: BotItemStack[]): string {
+  return items
+    .map(({ slot, count, name }) => `${slot}: ${count} ${name}`)
+    .join(", ");
+}
 
 /**
  * Protocol smoke suite exercised by the CI fixture pack against a live BDS.
@@ -285,6 +304,124 @@ export const protocolSuite: TestSuite = defineSuite({
           `a rejected move should report its status, got ${String(failure)}`,
         );
         assert(!items.getItem(10), "server should not have moved anything");
+      },
+    },
+    {
+      name: "the bot's inventory copy follows its own moves",
+      async run(ctx) {
+        const items = ctx.bot.player.getComponent(
+          "minecraft:inventory",
+        )?.container;
+        assertDefined(items, "player should have an inventory");
+        ctx.track(() => items.clearAll());
+
+        const state = await ctx.bot.getState();
+        // round, not floor: the bot may still be at the height of a chest it
+        // stood on, which is lower than the full block put back there.
+        const pos = {
+          x: Math.floor(state.position.x),
+          y: Math.round(state.position.y) - 1,
+          z: Math.floor(state.position.z),
+        };
+        const block = ctx.bot.player.dimension.getBlock(pos);
+        assertDefined(block, "server should see the block below the bot");
+        // A chest does not open under a solid block, and an earlier teleport
+        // can leave the bot inside the terrain.
+        for (const above of [block.above(1), block.above(2)]) {
+          assertDefined(above, "server should see the blocks around the bot");
+          const terrain = above.permutation;
+          ctx.track(() => above.setPermutation(terrain));
+          above.setType("minecraft:air");
+        }
+        const ground = block.permutation;
+        ctx.track(() => block.setPermutation(ground));
+        block.setType("minecraft:chest");
+        const chest = block.getComponent("minecraft:inventory")?.container;
+        assertDefined(chest, "chest should have a container");
+        ctx.track(() => chest.clearAll());
+        await assertEventually(
+          async () => (await ctx.bot.getBlock(pos)).name.includes("chest"),
+          { timeoutMs: seconds(15), description: "the chest to reach the bot" },
+        );
+
+        items.clearAll();
+        items.setItem(0, new ItemStack("minecraft:diamond", 3));
+        chest.setItem(4, new ItemStack("minecraft:emerald", 6));
+        await ctx.bot.getInventory();
+        await ctx.bot.lookAt(pos);
+        await ctx.bot.interactWithBlock(pos);
+        ctx.track(async () => {
+          await runAction(ctx.bot.player, "closeContainer", {});
+        });
+        await assertEventually(
+          async () => (await ctx.bot.getContainer())?.items.length === 1,
+          {
+            timeoutMs: seconds(15),
+            description: `the chest at y=${pos.y} to open for a bot at y=${state.position.y}`,
+          },
+        );
+
+        const move = async (
+          count: number,
+          source: { inventory: string; index: number },
+          destination: { inventory: string; index: number },
+        ) => {
+          await runAction(ctx.bot.player, "inventoryAction", {
+            action: "move",
+            count,
+            source,
+            destination,
+          });
+        };
+        // sync: false, because a forced resync would hide a stale copy.
+        const assertInSync = async (after: string) => {
+          const inventory = await ctx.bot.getInventory({ sync: false });
+          assertEquals(
+            botSlots(inventory.items),
+            serverSlots(items),
+            `the bot's inventory after ${after}`,
+          );
+          const container = await ctx.bot.getContainer();
+          assertDefined(container, "the chest should still be open");
+          assertEquals(
+            botSlots(container.items),
+            serverSlots(chest),
+            `the bot's view of the chest after ${after}`,
+          );
+        };
+        const held = { inventory: "inventory", index: 0 };
+        const main = { inventory: "inventory", index: 10 };
+        const inChest = (index: number) => ({ inventory: "container", index });
+
+        await assertInSync("opening the chest");
+
+        await move(2, held, inChest(5));
+        assertEquals(chest.getItem(5)?.amount, 2, "items in chest slot 5");
+        await assertInSync("moving part of a stack");
+
+        // The slot was only just filled, so this needs the server's stack ID.
+        await move(1, inChest(5), main);
+        assertEquals(items.getItem(10)?.amount, 1, "items in slot 10");
+        await assertInSync("moving on from a filled slot");
+
+        await move(1, inChest(5), inChest(7));
+        assert(!chest.getItem(5), "server emptied chest slot 5");
+        await assertInSync("emptying a slot");
+
+        // BDS accepts this one, so the count has to come from its answer.
+        await move(9, main, inChest(0));
+        await assertInSync("asking for more than the slot holds");
+
+        await assertThrows(
+          () => move(1, held, inChest(4)),
+          "moving a diamond onto emeralds",
+        );
+        await assertInSync("a rejected move");
+
+        const before = chest.getItem(0)?.amount ?? 0;
+        await move(1, held, inChest(0));
+        assertEquals(chest.getItem(0)?.amount, before + 1, "merged items");
+        await assertInSync("moving onto the same item");
       },
     },
     {
