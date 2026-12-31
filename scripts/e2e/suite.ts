@@ -1,4 +1,5 @@
 import {
+  BlockPermutation,
   BlockVolume,
   type Container,
   GameMode,
@@ -660,6 +661,77 @@ export const protocolSuite: TestSuite = defineSuite({
         // It puts a block back that breaks too early.
         player.addEffect("minecraft:mining_fatigue", 600, { amplifier: 0 });
         await mine();
+      },
+    },
+    {
+      name: "a click stops where the click of a player does",
+      async run(ctx) {
+        const { player } = ctx.bot;
+        const { dimension } = player;
+        const before = player.location;
+        const x = Math.floor(before.x);
+        const z = Math.floor(before.z);
+        const y = 200;
+        const place = { x, y, z: z + 2 };
+        const floor = new BlockVolume(
+          { x: x - 1, y: y - 1, z: z - 1 },
+          { x: x + 1, y: y - 1, z: z + 3 },
+        );
+        const wall = new BlockVolume(
+          { x: x - 1, y, z: z + 3 },
+          { x: x + 1, y: y + 1, z: z + 3 },
+        );
+        const clicked: string[] = [];
+        const sub = world.beforeEvents.playerInteractWithBlock.subscribe(
+          (event) => {
+            if (event.player.id !== player.id) return;
+            clicked.push(event.block.typeId);
+            // A sign would open its text.
+            event.cancel = true;
+          },
+        );
+        ctx.track(() => {
+          world.beforeEvents.playerInteractWithBlock.unsubscribe(sub);
+          player.teleport(before);
+          dimension.setBlockType(place, "minecraft:air");
+          dimension.fillBlocks(wall, "minecraft:air");
+          dimension.fillBlocks(floor, "minecraft:air");
+        });
+        dimension.fillBlocks(floor, "minecraft:grass_block");
+        dimension.fillBlocks(wall, "minecraft:stone");
+        player.teleport({ x: x + 0.5, y, z: z + 0.5 });
+
+        // Measured in the game, with the wall behind the block. Height is where
+        // the bot aims in the middle of the block.
+        const standing: Record<string, Record<string, string>> = {
+          "minecraft:lever": { lever_direction: "up_north_south" },
+          "minecraft:torch": { torch_facing_direction: "top" },
+        };
+        const cases: [block: string, height: number, hit: string][] = [
+          ["minecraft:lever", 0.3, "minecraft:lever"],
+          ["minecraft:torch", 0.3, "minecraft:torch"],
+          ["minecraft:torch", 0.95, "minecraft:stone"],
+          ["minecraft:short_grass", 0.3, "minecraft:short_grass"],
+          ["minecraft:short_grass", 0.95, "minecraft:stone"],
+          ["minecraft:standing_sign", 0.5, "minecraft:standing_sign"],
+          ["minecraft:rail", 0.05, "minecraft:rail"],
+          ["minecraft:rail", 0.6, "minecraft:stone"],
+        ];
+        for (const [block, height, hit] of cases) {
+          dimension.setBlockPermutation(
+            place,
+            BlockPermutation.resolve(block, standing[block]),
+          );
+          await sleep(ticks(15));
+          assertEquals(dimension.getBlock(place)?.typeId, block, "placed");
+          await ctx.bot.lookAt({ x: x + 0.5, y: y + height, z: z + 2.5 });
+          clicked.length = 0;
+          await runAction(player, "interact", {});
+          await assertEventually(() => clicked.length > 0, {
+            description: `a click at ${block}, ${height} high`,
+          });
+          assertEquals(clicked[0], hit, `click at ${block}, ${height} high`);
+        }
       },
     },
     {

@@ -11,7 +11,6 @@ import (
 	"github.com/df-mc/dragonfly/server/block"
 	"github.com/df-mc/dragonfly/server/block/cube"
 	"github.com/df-mc/dragonfly/server/block/cube/trace"
-	"github.com/df-mc/dragonfly/server/block/model"
 	"github.com/df-mc/dragonfly/server/entity/effect"
 	"github.com/df-mc/dragonfly/server/event"
 	"github.com/df-mc/dragonfly/server/item"
@@ -478,11 +477,11 @@ func (a *Actor) LookAtBlock(pos cube.Pos) {
 	eyes, target := a.EyePos(), pos.Vec3Centre()
 	bl := a.world.Block(pos)
 	hits := func(at mgl64.Vec3) bool {
-		_, ok := trace.BlockIntercept(pos, a.world, bl, eyes, eyes.Add(at.Sub(eyes).Mul(2)))
+		_, ok := a.world.OutlineIntercept(pos, bl, eyes, eyes.Add(at.Sub(eyes).Mul(2)))
 		return ok
 	}
 	if !hits(target) {
-		for _, box := range bl.Model().BBox(pos, a.world) {
+		for _, box := range a.world.Outline(pos, bl) {
 			centre := box.Min().Add(box.Max()).Mul(0.5).Add(pos.Vec3())
 			if hits(centre) {
 				target = centre
@@ -517,32 +516,22 @@ func (a *Actor) PosFromViewDirection(r int) (onBlock mgl64.Vec3, blockPos cube.P
 func posFromRotation(r int, rotation cube.Rotation, start mgl64.Vec3, world *world.World) (w.Block, cube.Pos, cube.Face, mgl64.Vec3) {
 	end := rotation.Vec3().Mul(float64(r)).Add(start)
 	var (
-		face                    cube.Face
+		hit                     trace.Result
 		bl                      w.Block
 		currentPos, previousPos cube.Pos
-		posOnBlock              mgl64.Vec3
 	)
 	trace.TraverseBlocks(start, end, func(pos cube.Pos) (con bool) {
 		previousPos = currentPos
 		currentPos = pos
 		bl = world.Block(pos)
-		_, pass := bl.Model().(model.Empty)
-		if !pass {
-			// ensuring we hit the block.
-			result, ok := trace.BlockIntercept(pos, world, bl, start, end)
-			if ok {
-				face = result.Face()
-				posOnBlock = result.Position()
-			}
-			pass = !ok
-		}
-		return pass
+		var ok bool
+		hit, ok = world.OutlineIntercept(pos, bl, start, end)
+		return !ok
 	})
-
-	if _, miss := bl.(block.Air); miss {
-		face = currentPos.Face(previousPos)
+	if hit == nil {
+		return block.Air{}, currentPos, currentPos.Face(previousPos), mgl64.Vec3{}
 	}
-	return bl, currentPos, face, posOnBlock
+	return bl, currentPos, hit.Face(), hit.Position()
 }
 
 // Chat writes message to chat.
@@ -992,9 +981,12 @@ func (a *Actor) AbleToInteractWithBlock(bl w.Block, pos cube.Pos) (clickPos mgl6
 
 	var distanceSquared = math.MaxFloat64
 	var resultPos mgl64.Vec3
-	boxes := bl.Model().BBox(pos, a.world)
-	if _, custom := bl.(world.UnknownBlock); custom && len(boxes) == 0 {
-		return mgl64.Vec3{}, fmt.Errorf("the block at %v cannot be selected: its minecraft:selection_box is off", pos)
+	boxes := a.world.Outline(pos, bl)
+	if len(boxes) == 0 {
+		if _, custom := bl.(world.UnknownBlock); custom {
+			return mgl64.Vec3{}, fmt.Errorf("the block at %v cannot be selected: its minecraft:selection_box is off", pos)
+		}
+		return mgl64.Vec3{}, fmt.Errorf("there is no block to click at %v", pos)
 	}
 	for _, box := range boxes {
 		p := mcmath.NearestPosOnBox(box.Translate(pos.Vec3()), eyePos)
