@@ -84,7 +84,6 @@ const suite = defineSuite({
       async run(ctx) {
         const { bot } = ctx;
         itemsOf(bot.player).setItem(0, new ItemStack("minecraft:diamond", 5));
-        await bot.getInventory(); // Tells the bot about items a script gave it.
 
         await use(bot);
         await assertEventually(

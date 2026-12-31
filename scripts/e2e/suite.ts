@@ -215,14 +215,6 @@ export const protocolSuite: TestSuite = defineSuite({
         container.clearAll();
         container.setItem(0, new ItemStack("minecraft:diamond", 5));
 
-        // The client is told nothing about a script write; getInventory forces
-        // the resync that a real inventory transaction would have caused.
-        const stale = await ctx.bot.getInventory({ sync: false });
-        assert(
-          stale.items.length === 0,
-          "BDS is not expected to push script inventory writes on its own",
-        );
-
         const synced = await ctx.bot.getInventory();
         assert(
           synced.items.some(
@@ -265,7 +257,6 @@ export const protocolSuite: TestSuite = defineSuite({
         const give = async (type: string) => {
           items.clearAll();
           items.setItem(0, new ItemStack(type, 3));
-          await ctx.bot.getInventory();
         };
         const moveFirstSlot = async (inventory: string, index: number) => {
           await runAction(ctx.bot.player, "inventoryAction", {
@@ -368,7 +359,6 @@ export const protocolSuite: TestSuite = defineSuite({
         items.clearAll();
         items.setItem(0, new ItemStack("minecraft:diamond", 3));
         chest.setItem(4, new ItemStack("minecraft:emerald", 6));
-        await ctx.bot.getInventory();
         await ctx.bot.lookAt(pos);
         await ctx.bot.interactWithBlock(pos);
         ctx.track(async () => {
@@ -394,9 +384,8 @@ export const protocolSuite: TestSuite = defineSuite({
             destination,
           });
         };
-        // sync: false, because a forced resync would hide a stale copy.
         const assertInSync = async (after: string) => {
-          const inventory = await ctx.bot.getInventory({ sync: false });
+          const inventory = await ctx.bot.getInventory();
           assertEquals(
             botSlots(inventory.items),
             serverSlots(items),

@@ -11,12 +11,7 @@ import (
 // GetInventory returns the bot's inventory contents.
 //
 // The answer is the client-side mirror: what the server has actually sent this
-// bot, with the bot's own moves applied. BDS does not push inventory writes a script makes through the Script API
-// (Container.setItem/addItem/swapItems, EntityEquippable.setEquipment) to the
-// client at all — only a real inventory transaction, such as the /give and
-// /replaceitem commands or a player-driven move, resyncs the window. Tests that
-// need the mirror to catch up should force that resync server-side; the
-// TypeScript Bot wrapper does it for them in getInventory.
+// bot, with the bot's own moves applied.
 type GetInventory struct {
 	result any
 }

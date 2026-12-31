@@ -166,9 +166,6 @@ when its issue is closed.
 - **Scripts answer later than commands.** The output of `scriptevent` is in the log
   after the returned cursor. There is no tool for waiting yet (#50): `get_form` with
   `waitMs` waits for a form, and for the rest read the log again.
-- **The client misses some inventory changes.** BDS does not tell it when a script
-  changes the player's items. `bot.getInventory()` in a test forces an update; the MCP
-  tool `get_inventory` does not, so check with `hasitem`.
 - **Moving items inside the inventory needs an open container** (#24). A single chest
   is reported with 54 slots, but only 27 exist (#28).
 - **A lost bot does not come back.** `botStatus` in `env list` and
@@ -237,23 +234,14 @@ when its issue is closed.
   also never sends light — the client computes it, and dragonfly already
   implements the propagation — so anything that needs light fills it locally
   instead of reading it off the wire.
-- **BDS never syncs a Script API inventory write to the client.**
-  `Container.setItem`/`addItem`/`swapItems` and
-  `EntityEquippable.setEquipment` all leave the client's copy stale, and no
-  client-side action shakes it loose — opening the inventory screen, switching
-  the held slot, jumping, breaking a block and `clear` all do nothing, and a
-  deliberately-rejected `ItemStackRequest` earns a `PacketViolationWarning` and
-  a kick. Only a real inventory transaction (`/give`, `/replaceitem`, a player
-  move) resyncs the window, and it resyncs the whole thing. So the resync is
-  forced **server-side**: `Bot.getInventory` `/replaceitem`s a marker into an
-  empty slot and `clear`s it again before reading, leaving the inventory
-  untouched. `{ sync: false }` reads the stale copy on purpose. This is the
-  long-standing Script API sync bug (MicrosoftDocs/minecraft-creator#594),
-  closed upstream but still live for these paths on 1.26.34.
+- **BDS sends Script API inventory writes as `InventoryTransaction`.** For
+  `Container.setItem`, `addItem`, `swapItems` and the like there is no
+  `InventorySlot`. A client that ignores the packet keeps the old item, and BDS
+  drops its next click without an error. `EntityEquippable.setEquipment` comes as
+  `InventorySlot`, and `/give` and `/replaceitem` as the whole inventory.
 - A custom block with a `minecraft:block_entity` container opens as container
   type 37, not as a chest, and takes `ContainerLevelEntity` in stack requests.
-  Unlike the player inventory, BDS does push Script API writes to a block's
-  container to a client that has it open.
+  BDS pushes Script API writes to its container to a client that has it open.
 - BDS identifies an offline client by `ClientData.SelfSignedID`, not by its
   identity UUID. `main.go` derives it from the bot's name; left empty, the dialer
   picks a random one and every connection is a new player without its tags and
@@ -300,7 +288,7 @@ when its issue is closed.
   `beforeEvents.chatSend`. Instructions carry an `id` that responses echo;
   without that correlation, concurrent instructions resolve each other's
   promises. Observation instructions return a `data` payload so tests can assert
-  on what the *client* sees rather than what the server believes.
+  on what the _client_ sees rather than what the server believes.
 - `scripts/__generated__/types.ts` is generated from the Go instruction structs by
   `npm run generate:types`. The generator skips unexported Go fields and parses
   `Name()` methods with named receivers — a stale file silently gives instructions
