@@ -54,9 +54,10 @@ client.
    act at once without resolving each other's promises, and each instruction
    can time out on its own.
 6. **Assert both sides.** The Script API is what the server believes.
-   Observation instructions (`getState`, `getInventory`, `getForm`, `getBlock`,
-   `getNearbyEntities`, `getMessages`) return what the _client_ was told. A
-   desync the server cannot see is a failed test. That is the point.
+   Observation instructions (`getState`, `getInventory`, `getContainer`,
+   `getForm`, `getBlock`, `getNearbyEntities`, `getMessages`) return what the
+   _client_ was told. A desync the server cannot see is a failed test. That is
+   the point.
 7. **Clean up even when the test fails.** `ctx.track` runs in reverse on pass,
    fail, or timeout. Register the cleanup when you create the thing, or the
    first failure leaves entities behind and the next test fails for the wrong

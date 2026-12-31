@@ -66,6 +66,14 @@ export interface BotInventory {
   };
 }
 
+/** Result of the `getContainer` instruction. */
+export interface BotContainer {
+  /** Container kind, e.g. `chest` or `furnace`; `container` when unknown. */
+  type: string;
+  /** Filled slots only. */
+  items: BotItemStack[];
+}
+
 /** Wire stack receipt for the single namespaced item requested by a trace. */
 export interface InventoryReceiptStack {
   slot: number;

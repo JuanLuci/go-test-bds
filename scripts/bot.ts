@@ -13,6 +13,7 @@ export interface ScreenshotOptions extends RunActionOptions {
 }
 import type {
   BlockAtPosition,
+  BotContainer,
   BotInventory,
   BotState,
   ClickedFormButton,
@@ -518,6 +519,21 @@ export class Bot {
         return holdsMarker(inventory) ? undefined : inventory;
       },
       { description: `${this.name}'s client to drop the sync marker` },
+    );
+  }
+
+  /**
+   * Reads the slots of the container the bot has open, as the client sees them.
+   *
+   * @param options Timeout overrides.
+   * @returns The open container, or `null` when the bot has none open.
+   */
+  async getContainer(options?: RunActionOptions): Promise<BotContainer | null> {
+    return runActionForData<"getContainer", BotContainer | null>(
+      this.player,
+      "getContainer",
+      {},
+      this.opts(options),
     );
   }
 

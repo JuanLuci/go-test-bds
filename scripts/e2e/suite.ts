@@ -1,4 +1,4 @@
-import { ItemStack, world } from "@minecraft/server";
+import { type Container, ItemStack, world } from "@minecraft/server";
 import { ActionFormData, MessageFormData } from "@minecraft/server-ui";
 import {
   assert,
@@ -7,6 +7,8 @@ import {
   assertEquals,
   assertEventually,
   assertNearPosition,
+  assertThrows,
+  type BotItemStack,
   defineSuite,
   InstructionError,
   runAction,
@@ -17,6 +19,23 @@ import {
 
 /** Name of the first bot. Must match the Go binary `--name` / GOTESTBDS_BOT_NAME. */
 export const BOT_NAME = "TestBot";
+
+/** Lists the filled slots the server has in a container. */
+function serverSlots(container: Container): string {
+  const slots: string[] = [];
+  for (let slot = 0; slot < container.size; slot++) {
+    const item = container.getItem(slot);
+    if (item) slots.push(`${slot}: ${item.amount} ${item.typeId}`);
+  }
+  return slots.join(", ");
+}
+
+/** Lists the filled slots the bot reports, written like {@link serverSlots}. */
+function botSlots(items: BotItemStack[]): string {
+  return items
+    .map(({ slot, count, name }) => `${slot}: ${count} ${name}`)
+    .join(", ");
+}
 
 /**
  * Protocol smoke suite exercised by the CI fixture pack against a live BDS.
@@ -224,14 +243,20 @@ export const protocolSuite: TestSuite = defineSuite({
           items.setItem(0, new ItemStack(type, 3));
           await ctx.bot.getInventory();
         };
-        const moveFirstSlot = async (inventory: string, index: number) => {
+        const move = async (
+          count: number,
+          source: { inventory: string; index: number },
+          destination: { inventory: string; index: number },
+        ) => {
           await runAction(ctx.bot.player, "inventoryAction", {
             action: "move",
-            count: 3,
-            source: { inventory: "inventory", index: 0 },
-            destination: { inventory, index },
+            count,
+            source,
+            destination,
           });
         };
+        const moveFirstSlot = (inventory: string, index: number) =>
+          move(3, { inventory: "inventory", index: 0 }, { inventory, index });
 
         await give("minecraft:diamond");
         await ctx.bot.lookAt(pos);
@@ -278,6 +303,53 @@ export const protocolSuite: TestSuite = defineSuite({
           `a rejected move should report its status, got ${String(failure)}`,
         );
         assert(!items.getItem(10), "server should not have moved anything");
+
+        // From here on the bot's own copy has to match the server after every
+        // move. sync: false, because a forced resync would hide a stale copy.
+        const assertInSync = async (after: string) => {
+          const inventory = await ctx.bot.getInventory({ sync: false });
+          assertEquals(
+            botSlots(inventory.items),
+            serverSlots(items),
+            `the bot's inventory after ${after}`,
+          );
+          const container = await ctx.bot.getContainer();
+          assertDefined(container, "the chest should still be open");
+          assertEquals(
+            botSlots(container.items),
+            serverSlots(chest),
+            `the bot's view of the chest after ${after}`,
+          );
+        };
+        const held = { inventory: "inventory", index: 0 };
+        const main = { inventory: "inventory", index: 10 };
+        const inChest = (index: number) => ({ inventory: "container", index });
+
+        await give("minecraft:diamond");
+        await assertInSync("a resync");
+
+        await move(2, held, inChest(5));
+        assertEquals(chest.getItem(5)?.amount, 2, "items in chest slot 5");
+        await assertInSync("moving part of a stack");
+
+        // The slot was only just filled, so this needs the server's stack ID.
+        await move(1, inChest(5), main);
+        assertEquals(items.getItem(10)?.amount, 1, "items in slot 10");
+        await assertInSync("moving on from a filled slot");
+
+        await move(1, inChest(5), inChest(7));
+        assert(!chest.getItem(5), "server emptied chest slot 5");
+        await assertInSync("emptying a slot");
+
+        await assertThrows(
+          () => move(9, main, inChest(0)),
+          "moving more than the slot holds",
+        );
+        await assertInSync("a rejected move");
+
+        await move(1, held, main);
+        assertEquals(items.getItem(10)?.amount, 2, "items merged in slot 10");
+        await assertInSync("moving onto the same item");
       },
     },
     {
