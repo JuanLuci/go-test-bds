@@ -637,9 +637,6 @@ func (a *Actor) tickNavigating() {
 	destination := path.NextNode().Pos
 
 	input := movement.Input{Forward: true}
-	if destination.Y() > pos.Y()+1 {
-		input.Jump = true
-	}
 	// Look at same-Y XZ so a 1-off path node does not pitch the bot into the floor.
 	look := destination
 	if absInt(destination.Y()-pos.Y()) <= 1 {
@@ -657,6 +654,15 @@ func (a *Actor) tickNavigating() {
 		return
 	}
 
+	moved := horizontalDistance(previousPosition, a.Position())
+	switch {
+	case !a.OnGround():
+		// Whatever is in the way in the middle of a jump may be below it soon.
+		return
+	case destination.Y() > pos.Y() && moved < a.Speed()/2:
+		a.Jump()
+		return
+	}
 	if a.Position().ApproxEqual(previousPosition) {
 		a.navMoveZero++
 		a.repathTowardTarget(true)
