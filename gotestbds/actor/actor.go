@@ -121,12 +121,9 @@ func (a *Actor) AttackEntity(e world.Entity) error {
 	return a.useItem(action)
 }
 
-// Attack attacks entity that Actor is looking at.
+// Attack attacks the entity that Actor is looking at. A block in front hides it.
 func (a *Actor) Attack() error {
-	ent, ok := a.EntityFromViewDirection(func(e world.Entity) bool {
-		_, isItem := e.(*entity.Item)
-		return !isItem
-	}, false)
+	ent, ok := a.targetedEntity()
 	if !ok {
 		return fmt.Errorf("unable to find entity within Actor's range")
 	}
@@ -495,59 +492,6 @@ func posFromRotation(r int, rotation cube.Rotation, start mgl64.Vec3, world *wor
 		face = currentPos.Face(previousPos)
 	}
 	return bl, currentPos, face, posOnBlock
-}
-
-// EntityFromViewDirection returns entity that player is looking at.
-func (a *Actor) EntityFromViewDirection(filter func(e world.Entity) bool, behindWall bool) (world.Entity, bool) {
-	start := a.EyePos()
-	end := a.Rotation().Vec3().Mul(5).Add(start)
-
-	var nearest world.Entity
-	var distanceToNearest = math.MaxFloat64
-	var entityResult trace.BBoxResult
-
-	trace.TraverseBlocks(start, end, func(pos cube.Pos) (con bool) {
-		for ent := range a.world.Entities() {
-			if filter != nil && !filter(ent) || ent.RuntimeID() == a.RuntimeID() {
-				continue
-			}
-			var ok bool
-
-			entityResult, ok = trace.BBoxIntercept(ent.State().Box().Translate(ent.Position()), start, end)
-			if !ok {
-				continue
-			}
-
-			distance := entityResult.Position().Sub(start).LenSqr()
-			if distance < distanceToNearest {
-				if !behindWall && a.CanInteractWithEntity(pos, start, end, ent) {
-					continue
-				}
-
-				distanceToNearest = distance
-				nearest = ent
-			}
-		}
-
-		found := nearest != nil
-
-		return !found
-	})
-	return nearest, nearest != nil
-}
-
-// CanInteractWithEntity returns whether there is any obstacle between Actor & Entity.
-func (a *Actor) CanInteractWithEntity(pos cube.Pos, start, end mgl64.Vec3, ent world.Entity) bool {
-	blockResult, blockOk := trace.BlockIntercept(pos, a.world, a.world.Block(pos), start, end)
-	if !blockOk {
-		return true
-	}
-	box := ent.State().Box().Translate(ent.Position())
-	boxResult, boxOk := trace.BBoxIntercept(box, start, end)
-	if !boxOk {
-		return false
-	}
-	return start.Sub(blockResult.Position()).LenSqr() > start.Sub(boxResult.Position()).LenSqr()
 }
 
 // Chat writes message to chat.
