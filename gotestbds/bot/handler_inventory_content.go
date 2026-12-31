@@ -20,6 +20,9 @@ func (*InventoryContentHandler) Handle(p packet.Packet, b *Bot, a *actor.Actor) 
 	if inv == nil {
 		return fmt.Errorf("unknown windowID: %d", inventoryContent.WindowID)
 	}
+	if c := b.currentContainer; c != nil && inv == c.Inventory() {
+		c.SetSlots(len(inventoryContent.Content))
+	}
 	return fillInventory(inv, inventoryContent.Content)
 }
 

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/sandertv/gophertunnel/minecraft/nbt"
@@ -114,7 +115,8 @@ func writeLevelDat(world string) error {
 }
 
 // fakeBot joins and serves the control API like the real one. Instructions
-// succeed and return what they were given, except those it is told to fail.
+// succeed and return what they were given, except those it is told to fail. A
+// click on a block below zero opens a container there, on one at zero a form.
 func fakeBot() int {
 	args := map[string]string{}
 	for i := 1; i+1 < len(os.Args); i += 2 {
@@ -133,11 +135,25 @@ func fakeBot() int {
 	http.HandleFunc("GET /bots", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"bots": []map[string]any{{"name": args["--name"], "online": true}}})
 	})
+	var mu sync.Mutex
+	open := map[string]any{} // answers of getForm and getContainer
 	http.HandleFunc("POST /bots/"+args["--name"]+"/instruction", func(w http.ResponseWriter, r *http.Request) {
 		var given map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&given)
 		answer := map[string]any{"status": "success", "data": given}
+		mu.Lock()
+		defer mu.Unlock()
 		switch given["name"] {
+		case "getForm", "getContainer":
+			answer["data"] = open[given["name"].(string)]
+		case "interactWithBlock":
+			if pos := given["pos"].(map[string]any); pos["y"].(float64) < 0 {
+				open["getContainer"] = map[string]any{"pos": pos, "slots": 3}
+			} else if pos["y"].(float64) == 0 {
+				open["getForm"] = map[string]any{"title": "Hello"}
+			}
+		case "closeContainer", "dismissForm":
+			clear(open)
 		case "disconnect":
 			os.Exit(4)
 		case "placeBlock":

@@ -118,12 +118,15 @@ func TestMCPTools(t *testing.T) {
 	}{
 		{"get_state", nil, `{"name":"getState"}`},
 		{"look_at_block", object{"pos": pos}, `{"block":{"name":"getBlock","pos":{"x":1,"y":-2,"z":3}}}`},
-		{"use_block", object{"pos": pos}, `{"sent":true}`},
-		{"get_form", nil, `{"form":{"name":"getForm"}}`},
+		{"use_block", object{"pos": object{"x": 1, "y": 5, "z": 3}}, `{"opened":null}`},
+		{"use_block", object{"pos": object{"x": 1, "y": 0, "z": 3}}, `{"form":{"title":"Hello"},"opened":"form"}`},
+		{"get_form", nil, `{"form":{"title":"Hello"}}`},
+		{"answer_form", object{"close": true}, `{"sent":true}`},
+		{"use_block", object{"pos": pos}, `{"container":{"pos":{"x":1,"y":-2,"z":3},"slots":3},"opened":"container"}`},
 		{"get_form", object{"waitMs": 1}, `{"form":null}`},
 		{"answer_form", object{"buttonIndex": 0}, `{"sent":true}`},
 		{"answer_form", object{"values": []object{{"index": 1, "value": "x"}}}, `{"sent":true}`},
-		{"get_inventory", nil, `{"container":{"name":"getContainer"},"inventory":{"name":"getInventory"}}`},
+		{"get_inventory", nil, `{"container":{"pos":{"x":1,"y":-2,"z":3},"slots":3},"inventory":{"name":"getInventory"}}`},
 		{"move_items", object{"from": object{"inventory": "inventory", "index": 0}, "to": object{"inventory": "container", "index": 5}, "count": 2}, `{"moved":2}`},
 		{"bot_action", object{"action": "breakBlock", "parameters": object{"pos": pos}, "timeoutMs": 500}, `{"data":{"name":"breakBlock","pos":{"x":1,"y":-2,"z":3},"timeoutMs":500}}`},
 		{"bot_action", object{"action": "jump"}, `{"data":{"name":"jump"}}`},
@@ -133,6 +136,10 @@ func TestMCPTools(t *testing.T) {
 		}
 	}
 
+	a.mustFail("container at 1 -2 3 is still open", "use_block", in(object{"pos": pos}))
+	a.must("bot_action", in(object{"action": "closeContainer"}))
+	a.must("use_block", in(object{"pos": object{"x": 0, "y": 0, "z": 0}}))
+	a.mustFail("a form is open", "use_block", in(object{"pos": pos}))
 	a.mustFail("main hand is empty", "place_block", in(object{"pos": pos}))
 	a.mustFail("has no viewer", "screenshot", in(nil))
 	a.mustFail("exactly one of", "answer_form", in(nil))
@@ -273,20 +280,22 @@ func TestLiveMCP(t *testing.T) {
 	run("clear TestBot")
 	says("Gave", "give TestBot diamond 5")
 	before := decode[env.ExecResult](t, a.must("run_command", with(object{"command": "list"}))).Cursor
-	a.must("use_block", with(object{"pos": chest}))
-	if form := a.must("get_form", with(object{"waitMs": 10000})); !strings.Contains(form, "Example add-on") {
+	if form := a.must("use_block", with(object{"pos": chest})); !strings.Contains(form, "Example add-on") {
 		t.Fatalf("form: %s", form)
 	}
+	a.mustFail("a form is open", "use_block", with(object{"pos": chest}))
 	a.must("answer_form", with(object{"button": "Got it"}))
 	says("TestBot", "testfor @a[tag=example:welcomed]")
 
 	// Now it opens.
 	eventually("the chest to open", func() (string, bool) {
-		a.must("use_block", with(object{"pos": chest}))
-		time.Sleep(time.Second)
-		items := a.must("get_inventory", with(nil))
-		return items, !strings.Contains(items, `"container":null`)
+		opened := a.must("use_block", with(object{"pos": chest}))
+		return opened, strings.Contains(opened, `"pos":{"x":2,"y":200,"z":0},"slots":27`)
 	})
+	a.mustFail("container at 2 200 0 is still open", "use_block", with(object{"pos": chest}))
+	a.mustFail("CannotPlaceItem", "move_items", with(object{
+		"from": object{"inventory": "inventory", "index": 0}, "to": object{"inventory": "container", "index": 27}, "count": 1,
+	}))
 	a.must("move_items", with(object{
 		"from": object{"inventory": "inventory", "index": 0}, "to": object{"inventory": "container", "index": 7}, "count": 3,
 	}))

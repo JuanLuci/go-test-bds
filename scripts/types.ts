@@ -70,6 +70,10 @@ export interface BotInventory {
 export interface BotContainer {
   /** Container kind, e.g. `chest` or `furnace`; `container` when unknown. */
   type: string;
+  /** The block it belongs to; absent for the container of an entity. */
+  pos?: { x: number; y: number; z: number };
+  /** How many slots it has; 0 until the server has sent its content. */
+  slots: number;
   /** Filled slots only. */
   items: BotItemStack[];
 }

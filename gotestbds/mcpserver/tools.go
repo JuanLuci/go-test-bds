@@ -175,14 +175,13 @@ func (s *server) addTools(out *mcp.Server) {
 			_, err := s.bot(ctx, in.target, "placeBlock", object{"pos": in.Pos})
 			return object{"sent": true}, err
 		})
-	add(out, "use_block", "Right-click a block within reach, with whatever the bot holds. This only sends the click: check with get_form, get_inventory, run_command or read_log what came of it.",
+	add(out, "use_block", "Right-click a block within reach, with whatever the bot holds. Returns the form or container that opened; opened is null when neither did within a moment, and then run_command or read_log tell whether the click did something else. Fails while a form or container is still open.",
 		func(ctx context.Context, in blockTarget) (any, error) {
 			// BDS ignores a click on a block that the bot does not look at.
 			if _, err := s.bot(ctx, in.target, "lookAtBlock", object{"pos": in.Pos}); err != nil {
 				return nil, err
 			}
-			_, err := s.bot(ctx, in.target, "interactWithBlock", object{"pos": in.Pos, "face": 1, "clickPos": [3]float64{0.5, 1, 0.5}})
-			return object{"sent": true}, err
+			return s.useBlock(ctx, in)
 		})
 	add(out, "get_form", "The form that the bot has open, or null.",
 		func(ctx context.Context, in formInput) (any, error) {
@@ -229,6 +228,79 @@ func (s *server) addTools(out *mcp.Server) {
 			data, err := s.wait(ctx, in.target, in.Action, in.Parameters, min(time.Duration(in.TimeoutMs)*time.Millisecond, maxWait))
 			return object{"data": data}, err
 		})
+}
+
+// openWait is how long use_block waits for something to open. An add-on answers
+// a click from a script, some ticks later.
+const openWait = 1500 * time.Millisecond
+
+// container is the part of getContainer's data that use_block looks at.
+type container struct {
+	Pos   *blockPos `json:"pos"`
+	Slots int       `json:"slots"`
+}
+
+// useBlock clicks a block and returns what opened.
+func (s *server) useBlock(ctx context.Context, in blockTarget) (any, error) {
+	// A player cannot click past an open screen. BDS ignores such a click, and
+	// the old container would pass for the new one.
+	name, screen, _, err := s.screen(ctx, in.target)
+	if err != nil {
+		return nil, err
+	}
+	switch name {
+	case "form":
+		return nil, errors.New("a form is open: answer or close it with answer_form first")
+	case "container":
+		var open container
+		if err := json.Unmarshal(screen, &open); err != nil {
+			return nil, err
+		}
+		where := "of an entity"
+		if open.Pos != nil {
+			where = fmt.Sprintf("at %d %d %d", open.Pos.X, open.Pos.Y, open.Pos.Z)
+		}
+		return nil, fmt.Errorf("the container %s is still open: close it with bot_action closeContainer first", where)
+	}
+	if _, err := s.bot(ctx, in.target, "interactWithBlock", object{"pos": in.Pos, "face": 1, "clickPos": [3]float64{0.5, 1, 0.5}}); err != nil {
+		return nil, err
+	}
+	for deadline := time.Now().Add(openWait); ; {
+		name, screen, complete, err := s.screen(ctx, in.target)
+		if err != nil {
+			return nil, err
+		}
+		late := time.Now().After(deadline)
+		if name != "" && (complete || late) {
+			return object{"opened": name, name: screen}, nil
+		}
+		if late {
+			return object{"opened": nil}, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// screen returns what the bot has open: "form", "container" or "". A container
+// is complete once the server has sent its content.
+func (s *server) screen(ctx context.Context, t target) (name string, data json.RawMessage, complete bool, err error) {
+	if data, err = s.bot(ctx, t, "getForm", nil); err != nil || !isNull(data) {
+		return "form", data, true, err
+	}
+	if data, err = s.bot(ctx, t, "getContainer", nil); err != nil || isNull(data) {
+		return "", nil, false, err
+	}
+	var open container
+	err = json.Unmarshal(data, &open)
+	return "container", data, open.Slots > 0, err
+}
+
+func isNull(data json.RawMessage) bool {
+	return len(data) == 0 || string(data) == "null"
 }
 
 func (s *server) answerForm(ctx context.Context, in answerInput) (any, error) {

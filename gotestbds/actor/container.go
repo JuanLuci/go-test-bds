@@ -18,6 +18,7 @@ type Container struct {
 	bl            w.Block
 	containerType byte
 	handle        *inventory.Handle
+	slots         int
 
 	closed       bool
 	actionWriter inventory.ActionWriter
@@ -53,6 +54,23 @@ func (c *Container) Inventory() *inventory.Handle {
 		c.handle = inventory.NewHandle(c.inventorySizeByType(int(c.containerType)), uint32(c.pk.WindowID), c.actionWriter).WithSlotContainer(c.slotContainer)
 	}
 	return c.handle
+}
+
+// SetSlots records how many slots the server sent for the container.
+func (c *Container) SetSlots(slots int) {
+	c.slots = slots
+}
+
+// Slots returns how many slots the server sent, zero before it did. Inventory
+// may be larger: it is made before the size is known.
+func (c *Container) Slots() int {
+	return c.slots
+}
+
+// Block returns the position of the block the container belongs to, and false
+// when it belongs to an entity.
+func (c *Container) Block() (cube.Pos, bool) {
+	return c.Position(), c.pk.ContainerEntityUniqueID == -1
 }
 
 // Close ...
