@@ -336,6 +336,7 @@ func (b *Bot) registerHandlers() {
 		packet.IDMovePlayer:                  &MovePlayerHandler{},
 		packet.IDInventoryContent:            &InventoryContentHandler{},
 		packet.IDInventorySlot:               &InventorySlotHandler{},
+		packet.IDInventoryTransaction:        &InventoryTransactionHandler{},
 		packet.IDItemStackResponse:           &ItemStackResponseHandler{},
 		packet.IDMobEffect:                   &MobEffectHandler{},
 		packet.IDUpdateAttributes:            &UpdateAttributesHandler{},
