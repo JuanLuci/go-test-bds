@@ -136,10 +136,14 @@ type blockTrait struct {
 	values  []any
 }
 
-// blockTraits is in the order the engine numbers permutations: a state listed
-// earlier changes faster, and all of them change faster than the block's own
-// states. Both orders were read off a server running with
+// blockTraits lists the states of each trait in the order the engine numbers
+// permutations: of two states of one trait, the one listed earlier changes
+// faster. The order was read off a server running with
 // block-network-ids-are-hashes=false; see testdata/custom-blocks-capture.
+//
+// The order between traits is not fixed: a Windows server numbers them
+// differently from a Linux one. In every Linux capture it is the order of the
+// received traits list, so that list decides it.
 var blockTraits = []blockTrait{
 	{"minecraft:connection", nil, "minecraft:connection_north", []any{false, true}},
 	{"minecraft:connection", nil, "minecraft:connection_east", []any{false, true}},
@@ -165,8 +169,8 @@ func intValues(n int) []any {
 }
 
 // decodeBlockStateProperties projects the states a definition declares, in the
-// order the server numbers permutations: engine-managed states from the traits
-// list first, then the block's own properties as listed.
+// order the server numbers permutations: engine-managed states first, trait by
+// trait as listed, then the block's own properties as listed.
 //
 // valid is false when the definition is malformed or uses a trait whose states
 // are unknown here. The properties that could be read are still returned then.
@@ -207,14 +211,10 @@ func decodeBlockStateProperties(root map[string]any) (properties []BlockProperty
 	}
 
 	managed, valid := decodeBlockTraits(root)
-	for _, trait := range blockTraits {
-		values, on := managed[trait.state]
-		if !on {
-			continue
-		}
-		traitNames = append(traitNames, trait.state)
-		if !seen[trait.state] {
-			properties = append(properties, BlockProperty{Name: trait.state, Enum: values})
+	for _, property := range managed {
+		traitNames = append(traitNames, property.Name)
+		if !seen[property.Name] {
+			properties = append(properties, property)
 		}
 	}
 	slices.Sort(traitNames)
@@ -224,10 +224,15 @@ func decodeBlockStateProperties(root map[string]any) (properties []BlockProperty
 // decodeBlockTraits reads the traits list, whose elements look like
 // {name: "minecraft:placement_direction", enabled_states: {cardinal_direction: 1b, …}, …}.
 //
-// @returns the values of each state a trait turned on, and false when a trait
-// is not one of blockTraits.
-func decodeBlockTraits(root map[string]any) (managed map[string][]any, valid bool) {
-	managed, valid = map[string][]any{}, true
+// @returns the states the traits turned on, in the order they are numbered, and
+// false when a trait is not one of blockTraits.
+func decodeBlockTraits(root map[string]any) (managed []BlockProperty, valid bool) {
+	valid = true
+	add := func(state string, values []any) {
+		if !slices.ContainsFunc(managed, func(p BlockProperty) bool { return p.Name == state }) {
+			managed = append(managed, BlockProperty{Name: state, Enum: values})
+		}
+	}
 	list, _ := mapSlice(root, "traits")
 	for _, raw := range list {
 		definition, ok := asMap(raw)
@@ -262,7 +267,7 @@ func decodeBlockTraits(root map[string]any) (managed map[string][]any, valid boo
 				}
 				values = intValues(int(parts))
 			}
-			managed[trait.state] = values
+			add(trait.state, values)
 		}
 		for flag := range flags {
 			if stateValue(flags[flag]) == true && !known[flag] {
@@ -277,8 +282,8 @@ func decodeBlockTraits(root map[string]any) (managed map[string][]any, valid boo
 	for _, axis := range []string{"x", "y", "z"} {
 		state, _ := rotation[axis].(string)
 		for _, trait := range blockTraits {
-			if trait.state == state && trait.values != nil && managed[state] == nil {
-				managed[state] = trait.values
+			if trait.state == state && trait.values != nil {
+				add(state, trait.values)
 			}
 		}
 	}
