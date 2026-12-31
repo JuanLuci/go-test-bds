@@ -215,7 +215,7 @@ func (s *server) addTools(out *mcp.Server) {
 				object{"action": instruction.Move, "source": in.From, "destination": in.To, "count": in.Count})
 			return object{"moved": in.Count}, err
 		})
-	add(out, "screenshot", "Take a picture of the bot and its surroundings and return the path of the image file. Needs an environment that was started with viewer.",
+	add(out, "screenshot", "Take a picture of the bot and its surroundings and return the path of the image file. If the answer says incomplete, parts of the world were still loading: take another one. Needs an environment that was started with viewer.",
 		func(ctx context.Context, in screenshotInput) (any, error) {
 			picture, err := s.wait(ctx, in.target, "screenshot", object{"label": in.Label}, maxWait)
 			if err != nil && strings.Contains(err.Error(), "no subscriber attached") {

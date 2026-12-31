@@ -263,8 +263,9 @@ npm run build && npm run build:capture
 
 `env up --viewer` then gives the environment its own viewer on its own port, and
 returns once that shows the world. The `screenshot` instruction answers with the
-picture's `file`, which goes when the environment does. Open `viewerAddress` from
-the JSON to watch along.
+picture's `file`, which goes when the environment does. If parts of the world
+still were not there after ten seconds, it adds `incomplete: true`. Open `viewerAddress`
+from the JSON to watch along.
 
 - The program looks for the `viewer` folder beside its own (`bin/gotestbds` finds
   `viewer`). `--viewer-dir` or `GOTESTBDS_VIEWER_DIR` names another.

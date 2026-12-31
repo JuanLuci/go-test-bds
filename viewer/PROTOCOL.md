@@ -88,6 +88,7 @@ single blob:
 | `X-Artifact-Duration-Ms` | no | video length |
 | `X-Artifact-Run` / `-Suite` / `-Test` | no | run correlation, used for the path |
 | `X-Artifact-Label` | no | free-text label, slugged into the filename |
+| `X-Artifact-Incomplete` | no | `1` when parts of the scene were still loading |
 
 Response `200`:
 
@@ -188,6 +189,7 @@ chunks — first batch on the keyframe, the rest on later `delta.columnsAdded`.
   "type": "keyframe",
   "bot": "TestBot",
   "tick": 1024,
+  "seq": 311,
   "world": {
     "dimension": 0,
     "dimensionName": "overworld",
@@ -205,6 +207,8 @@ chunks — first batch on the keyframe, the rest on later `delta.columnsAdded`.
 }
 ```
 
+- `seq` numbers the world frames of a stream. `tick` starts over when the bot
+  rejoins, `seq` does not. It can skip numbers.
 - `time` is absolute world time ticks from `packet.SetTime`. Absent means the
   client keeps its fixed noon sky (Stage 10b goldens). Present → ticks-of-day
   `time % 24000`, day count `floor(time / 24000)` for moon phase.
@@ -239,6 +243,7 @@ means "unchanged", never "empty".
   "type": "delta",
   "bot": "TestBot",
   "tick": 1025,
+  "seq": 312,
   "world": { "dimension": 1, "dimensionName": "nether", "minY": 0, "maxY": 127 },
   "blocks": [ { "pos": [12, 64, -8], "layer": 0, "block": { "...": "see Block" } } ],
   "columnsAdded": [ { "...": "see Column" } ],
@@ -328,13 +333,19 @@ strings pass through untouched. `segment` marks never update the caption.
 A request for a still. Emitted when the `screenshot` instruction runs.
 
 ```json
-{"v":1,"type":"capture","bot":"TestBot","id":"cap-3","minTick":1024,"timeoutMs":30000,"ext":"png","label":"after-interact"}
+{"v":1,"type":"capture","bot":"TestBot","id":"cap-3","minTick":1024,"minSeq":313,"timeoutMs":30000,"ext":"png","label":"after-interact"}
 ```
 
-The harness must not answer until it has rendered a frame from a snapshot whose
-`tick` is `>= minTick`, then `POST /artifact` with `X-Capture-Id: cap-3`. If it
+The harness must not answer until it has rendered a `keyframe` or `delta` whose
+`seq` is `>= minSeq`, then `POST /artifact` with `X-Capture-Id: cap-3`. If it
 cannot, `POST /capture/cap-3/error`. Answering early is worse than failing: a
-stale screenshot is a lie about when the test was.
+stale screenshot is a lie about when the test was. The tick of any other frame
+does not count, because those overtake the world.
+
+That world frame can leave columns for the next ones, and the viewer shows them as
+they were before. So the harness also waits for `columnsPending` to reach `0`. When
+that takes too long it sends the picture with `X-Artifact-Incomplete: 1`, and
+`screenshot` answers with `incomplete: true`. A `noSettle` capture does neither.
 
 `timeoutMs` is the `screenshot` instruction's own deadline, carried on the frame
 so both sides give up at the same moment. A harness that used its own shorter
@@ -960,7 +971,7 @@ node viewer/dist-capture/cli.cjs \
 2. Subscribes to the same SSE stream and reacts to two frame types:
    - `mark`: updates caption state; a `failed` `testEnd` additionally uploads
      a still. Video is **not** started/stopped per test.
-   - `capture`: waits for a rendered frame at or after `minTick`, then uploads
+   - `capture`: waits for a rendered world frame from `minSeq` on, then uploads
      the still against `X-Capture-Id`.
 3. When the stream closes (or `--max-segment-seconds` elapses), finalises the
    one run webm and uploads it through `POST /artifact`. It never writes to the

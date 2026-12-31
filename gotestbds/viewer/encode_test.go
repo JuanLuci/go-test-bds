@@ -389,6 +389,33 @@ func TestDeltaPatchesEditsButNotLoads(t *testing.T) {
 	}
 }
 
+// TestReplacedColumnIsSentAgain: the revision of a column that takes the place of
+// another starts over, so it can be the same number for different blocks.
+func TestReplacedColumnIsSentAgain(t *testing.T) {
+	fill := func(a *actor.Actor, b dfworld.Block) {
+		addColumn(a.World(), dfworld.ChunkPos{0, 0})
+		a.World().SetBlock(cube.Pos{1, 70, 1}, b)
+	}
+	for name, replace := range map[string]func(*actor.Actor) *actor.Actor{
+		"rejoin":      func(*actor.Actor) *actor.Actor { return testActor(t, "TestBot") },
+		"same column": func(a *actor.Actor) *actor.Actor { return a },
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := testActor(t, "TestBot")
+			fill(a, block.Gold{})
+			enc := newEncoder("TestBot", 4, 4)
+			client := modelFromKeyframe(encodeKeyframe(t, enc, a))
+
+			a = replace(a)
+			fill(a, block.Dirt{})
+			client.applyDelta(encodeDelta(t, enc, a))
+			if got := client.blocks[[4]int{1, 70, 1, 0}].Name; got != "minecraft:dirt" {
+				t.Errorf("the viewer shows %s, the bot sees minecraft:dirt", got)
+			}
+		})
+	}
+}
+
 // TestSectionPaletteIndexOrder pins Bedrock's (x<<8)|(z<<4)|y packing.
 func TestSectionPaletteIndexOrder(t *testing.T) {
 	dfworld.DefaultBlockRegistry.Finalize()

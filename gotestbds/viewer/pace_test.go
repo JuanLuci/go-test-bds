@@ -365,6 +365,63 @@ func TestSlowSubscriberColumnDeliveryConverges(t *testing.T) {
 	}
 }
 
+// TestChangedColumnsOverBudgetArrive changes every column of a client that is
+// caught up. Those over the budget have to come later, also when a frame gets
+// lost on the way, and until then ColumnsPending has to count them.
+func TestChangedColumnsOverBudgetArrive(t *testing.T) {
+	hub, err := New(Options{EncodeEveryTick: true,
+		Address:      "127.0.0.1:0",
+		ArtifactDir:  t.TempDir(),
+		Radius:       4,
+		ColumnBudget: 4,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hub.Close()
+	s := hub.Register("PaceBot")
+	sub := s.attach()
+	defer s.detach(sub)
+
+	a := populatePacedWorld(t, 4)
+	frames := collectStreamFrames(t, s, sub, a, 30)
+	for pos := range a.World().Columns() {
+		for x := range 16 {
+			for z := range 16 {
+				a.World().SetBlock(cube.Pos{int(pos[0])*16 + x, 72, int(pos[1])*16 + z}, block.Gold{})
+			}
+		}
+	}
+	s.Tick(a) // the next one takes the place of this one's frame
+	for {
+		frames = append(frames, collectStreamFrames(t, s, sub, a, 1)...)
+		var d Delta
+		if err := json.Unmarshal(frames[len(frames)-1].data, &d); err != nil {
+			t.Fatal(err)
+		}
+		if d.ColumnsPending == 0 {
+			break
+		}
+	}
+	client := applyStreamFrames(t, frames)
+	for key := range s.enc.prev.columns {
+		if got := client.blocks[[4]int{int(key[0]) * 16, 72, int(key[1]) * 16, 0}].Name; got != "minecraft:gold_block" {
+			t.Errorf("column %v is still the old one: %q", key, got)
+		}
+	}
+
+	// A column can also leave while the client waits for its new version.
+	for pos := range a.World().Columns() {
+		a.World().SetBlock(cube.Pos{int(pos[0]) * 16, 72, int(pos[1]) * 16}, block.Dirt{})
+	}
+	frames = append(frames, collectStreamFrames(t, s, sub, a, 1)...)
+	a.World().RemoveChunk(dfworld.ChunkPos{4, 4})
+	frames = append(frames, collectStreamFrames(t, s, sub, a, 1)...)
+	if _, ok := applyStreamFrames(t, frames).columns[[2]int32{4, 4}]; ok {
+		t.Error("the client keeps a column that is gone")
+	}
+}
+
 // TestSupersededCatchUpDeltaRequeuesOnlyItsColumns covers the cheap supersede
 // path: dropping an unsent catch-up delta must not clear already-delivered
 // columns or force a keyframe restart.

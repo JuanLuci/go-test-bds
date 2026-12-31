@@ -23,10 +23,13 @@ type Hello struct {
 // budgeted subset of columns. Remaining columns arrive on later deltas as
 // columnsAdded; columnsPending counts how many are still outstanding.
 type Keyframe struct {
-	V        int      `json:"v"`
-	Type     string   `json:"type"`
-	Bot      string   `json:"bot"`
-	Tick     uint64   `json:"tick"`
+	V    int    `json:"v"`
+	Type string `json:"type"`
+	Bot  string `json:"bot"`
+	Tick uint64 `json:"tick"`
+	// Seq numbers the world projections of a stream, counting up also when a
+	// rejoin starts Tick over. Absent in frames that no Stream made.
+	Seq      uint64   `json:"seq,omitempty"`
 	World    World    `json:"world"`
 	Actor    Actor    `json:"actor"`
 	Columns  []Column `json:"columns"`
@@ -54,6 +57,7 @@ type Delta struct {
 	Type           string        `json:"type"`
 	Bot            string        `json:"bot"`
 	Tick           uint64        `json:"tick"`
+	Seq            uint64        `json:"seq,omitempty"`
 	World          *World        `json:"world,omitempty"`
 	Blocks         []BlockChange `json:"blocks,omitempty"`
 	ColumnsAdded   []Column      `json:"columnsAdded,omitempty"`
@@ -131,6 +135,8 @@ type CaptureFrame struct {
 	ID   string `json:"id"`
 	// MinTick is the earliest tick a frame may be rendered from.
 	MinTick uint64 `json:"minTick"`
+	// MinSeq is the earliest world projection a frame may be rendered from.
+	MinSeq uint64 `json:"minSeq"`
 	// TimeoutMs is the caller's deadline, carried so the harness gives up at the
 	// same moment this side does instead of capping it with its own constant.
 	TimeoutMs int64 `json:"timeoutMs,omitempty"`
@@ -597,6 +603,9 @@ type Artifact struct {
 	Suite      string `json:"suite,omitempty"`
 	Test       string `json:"test,omitempty"`
 	Label      string `json:"label,omitempty"`
+	// Incomplete marks a picture that was taken while chunks, meshes or models
+	// in its scene were still on their way.
+	Incomplete bool `json:"incomplete,omitempty"`
 }
 
 // BotInfo is one entry in GET /bots and /health.

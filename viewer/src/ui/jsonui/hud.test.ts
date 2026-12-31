@@ -20,6 +20,7 @@ function emptyState(over: Partial<WorldState> = {}): WorldState {
     registries: null,
     mark: null,
     pendingCapture: null,
+    worldFrame: { tick: 0, seq: 0, columnsPending: 0 },
     resyncCount: 0,
     droppedCount: 0,
     framesReceived: 0,

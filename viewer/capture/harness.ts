@@ -15,6 +15,7 @@ import https from "node:https";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { BrowserContext, Page } from "playwright";
+import type { ViewerHandle } from "../src/debug";
 import { MissingAssetResponses } from "./assetMisses";
 
 import {
@@ -157,6 +158,8 @@ interface CaptureFrame {
   type: "capture";
   id: string;
   minTick: number;
+  /** World frame the still needs at least. Absent from a bot that is older. */
+  minSeq?: number;
   timeoutMs?: number;
   /** Skip the mesh-settle grace: short-lived UI (a ~4s title card) loses the
    * race against a 10s settle wait, and a card shot needs speed, not mesh
@@ -909,6 +912,22 @@ async function withinCaptureDeadline<T>(
   }
 }
 
+/** Names what a page still waits for, for the log. */
+function missingFromScene(page: Pick<Page, "evaluate">): Promise<string> {
+  return page
+    .evaluate(() => {
+      const v = (window as unknown as { __viewer?: ViewerHandle }).__viewer;
+      return JSON.stringify({
+        ...v?.worldFrame,
+        assetsSettled: v?.assetsSettled,
+        settled: v?.settled,
+        pendingModelLoads: v?.pendingModelLoads,
+        ...v?.diag?.(),
+      });
+    })
+    .catch(String);
+}
+
 /**
  * Draw a page that was opened with `paint=demand`.
  *
@@ -917,12 +936,13 @@ async function withinCaptureDeadline<T>(
  * @param page Playwright page displaying the bot state.
  * @param deadline Absolute harness-clock deadline for the wait in between.
  * @param log Capture diagnostics logger.
+ * @returns whether everything in the scene had loaded when it was drawn.
  */
 export async function paintStill(
   page: Pick<Page, "waitForFunction" | "evaluate">,
   deadline: number,
   log: Pick<Logger, "warn">,
-): Promise<void> {
+): Promise<boolean> {
   const paint = () =>
     page.evaluate(() => {
       (
@@ -931,7 +951,7 @@ export async function paintStill(
     });
   await paint();
   const timeout = Math.max(1, remainingCaptureMs(deadline));
-  await page
+  const complete = await page
     .waitForFunction(
       (since) => {
         const v = (
@@ -939,6 +959,7 @@ export async function paintStill(
             __viewer?: {
               assetsSettled: boolean;
               settled: boolean;
+              worldFrame: { columnsPending: number };
               pendingModelLoads: number;
             };
           }
@@ -948,6 +969,7 @@ export async function paintStill(
           !!v &&
           v.assetsSettled &&
           v.settled &&
+          v.worldFrame.columnsPending === 0 &&
           v.pendingModelLoads === 0 &&
           performance.now() - since > 200
         );
@@ -955,12 +977,17 @@ export async function paintStill(
       await page.evaluate(() => performance.now()),
       { polling: 100, timeout },
     )
-    .catch(() => {
-      log.warn(
-        `capture: scene not complete after ${timeout}ms; drawing anyway`,
-      );
-    });
+    .then(
+      () => true,
+      async () => {
+        log.warn(
+          `capture: scene not complete after ${timeout}ms; drawing anyway: ${await missingFromScene(page)}`,
+        );
+        return false;
+      },
+    );
   await paint();
+  return complete;
 }
 
 /**
@@ -970,7 +997,8 @@ export async function paintStill(
  * @param deadline Deadline computed at SSE arrival.
  * @param log Capture diagnostics logger.
  * @param onDemand Whether the page only draws when asked to.
- * @returns screenshot bytes and their rendered tick.
+ * @returns screenshot bytes, their rendered tick, and whether all chunks, meshes
+ * and models had arrived. A `noSettle` still does not wait for them.
  */
 export async function captureReadyFrame(
   stillsPage: Pick<Page, "waitForFunction" | "evaluate" | "screenshot">,
@@ -978,8 +1006,8 @@ export async function captureReadyFrame(
   deadline: number,
   log: Pick<Logger, "warn">,
   onDemand = false,
-): Promise<{ png: Buffer; tick: number }> {
-  const minTick = frame.minTick;
+): Promise<{ png: Buffer; tick: number; complete: boolean }> {
+  const { minTick, minSeq } = frame;
   const reserve = Math.min(
     3000,
     Math.max(
@@ -989,21 +1017,29 @@ export async function captureReadyFrame(
   );
   const readyTimeout = captureTimeout(deadline, "render readiness", reserve);
   await stillsPage.waitForFunction(
-    (need) => {
+    ({ minTick, minSeq }) => {
       const v = (
         window as unknown as {
           __viewer?: {
             schemaOk: boolean;
-            tick: number;
+            worldFrame: { tick: number; seq: number };
             assetsSettled: boolean;
           };
         }
       ).__viewer;
-      // The still must represent at least the requested tick, and the pack
-      // loader must have settled (including its placeholder fallback).
-      return !!v && v.schemaOk && v.tick >= need && v.assetsSettled;
+      // The still must show at least the requested world, and the pack
+      // loader must have settled (including its placeholder fallback). After
+      // a rejoin the tick starts over, so the old world would pass by tick.
+      return (
+        !!v &&
+        v.schemaOk &&
+        v.assetsSettled &&
+        (minSeq === undefined
+          ? v.worldFrame.tick >= minTick
+          : v.worldFrame.seq >= minSeq)
+      );
     },
-    minTick,
+    { minTick, minSeq },
     { timeout: readyTimeout, polling: 250 },
   );
   await withinCaptureDeadline(deadline, "mesh flush", () =>
@@ -1020,21 +1056,36 @@ export async function captureReadyFrame(
     frame.noSettle ? 8000 : SETTLE_GRACE_MS,
     remainingCaptureMs(deadline) - reserve,
   );
+  let complete = false;
   if (grace > 0) {
     if (!frame.noSettle) {
-      await stillsPage
+      complete = await stillsPage
         .waitForFunction(
-          () =>
-            (window as unknown as { __viewer?: { settled: boolean } }).__viewer
-              ?.settled === true,
+          () => {
+            const v = (
+              window as unknown as {
+                __viewer?: {
+                  settled: boolean;
+                  worldFrame: { columnsPending: number };
+                };
+              }
+            ).__viewer;
+            // The first world frame that is new enough can leave chunks for
+            // the next ones, and the page shows those as they were before.
+            return !!v && v.settled && v.worldFrame.columnsPending === 0;
+          },
           undefined,
           { polling: 250, timeout: grace },
         )
-        .catch(() => {
-          log.warn(
-            `capture: scene still meshing after ${grace}ms; capturing anyway`,
-          );
-        });
+        .then(
+          () => true,
+          async () => {
+            log.warn(
+              `capture: scene still loading after ${grace}ms; capturing anyway: ${await missingFromScene(stillsPage)}`,
+            );
+            return false;
+          },
+        );
     } else {
       // A registered extension gate may be needed for short-lived titles.
       // No matching gate is a no-op, and its wait cannot starve the still.
@@ -1072,18 +1123,22 @@ export async function captureReadyFrame(
     }
   }
 
-  if (onDemand)
-    await withinCaptureDeadline(deadline, "drawing", () =>
+  if (onDemand) {
+    const drawn = await withinCaptureDeadline(deadline, "drawing", () =>
       paintStill(
         stillsPage,
         Math.min(deadline - reserve, Date.now() + 5_000),
         log,
       ),
     );
+    complete &&= drawn;
+  }
 
   const tick = await withinCaptureDeadline(deadline, "render tick", () =>
     stillsPage.evaluate(
-      () => (window as unknown as { __viewer: { tick: number } }).__viewer.tick,
+      () =>
+        (window as unknown as { __viewer: { worldFrame: { tick: number } } })
+          .__viewer.worldFrame.tick,
     ),
   );
   // A page recreation can invalidate the first gate while captures are queued.
@@ -1097,7 +1152,7 @@ export async function captureReadyFrame(
       Math.min(1000, Math.floor(reserve / 3)),
     ),
   });
-  return { png, tick };
+  return { png, tick, complete };
 }
 
 async function handleCapture(
@@ -1117,7 +1172,7 @@ async function handleCapture(
   // delayed this request in the serialized queue.
   const deadline = atMs + timeoutMs;
   try {
-    const { png, tick } = await captureReadyFrame(
+    const { png, tick, complete } = await captureReadyFrame(
       stillsPage,
       frame,
       deadline,
@@ -1139,6 +1194,7 @@ async function handleCapture(
         suite: mark.suite,
         test: mark.test,
         label: frame.label,
+        incomplete: !complete && !frame.noSettle,
       },
       captureTimeout(deadline, "artifact upload"),
     );
@@ -1291,6 +1347,7 @@ interface ArtifactHeaders {
   suite?: string;
   test?: string;
   label?: string;
+  incomplete?: boolean;
 }
 
 /**
@@ -1325,6 +1382,7 @@ export async function postArtifact(
   if (art.suite !== undefined) headers["X-Artifact-Suite"] = art.suite;
   if (art.test !== undefined) headers["X-Artifact-Test"] = art.test;
   if (art.label !== undefined) headers["X-Artifact-Label"] = art.label;
+  if (art.incomplete) headers["X-Artifact-Incomplete"] = "1";
 
   const res = await httpRequest(
     `${base}/artifact`,
