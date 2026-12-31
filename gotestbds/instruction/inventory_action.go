@@ -23,7 +23,7 @@ const (
 	Container = "container"
 )
 
-// InventoryAction performs inventory action.
+// InventoryAction performs inventory action and waits for the server to accept it.
 type InventoryAction struct {
 	Source      Slot   `json:"source"`
 	Destination Slot   `json:"destination"`
@@ -36,9 +36,9 @@ func (i *InventoryAction) Name() string {
 	return "inventoryAction"
 }
 
-// Run is the function that runs the instruction.
+// Run performs the action and fails when the server rejects it or never answers.
 func (i *InventoryAction) Run(ctx context.Context, b *bot.Bot) error {
-	return execute(b, func(a *actor.Actor) error {
+	return b.ExecuteInventoryAction(ctx, func(a *actor.Actor) error {
 		source, ok := invByName(a, i.Source.Inventory)
 		if !ok {
 			return fmt.Errorf("unknown inventory %s", i.Source.Inventory)

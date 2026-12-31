@@ -19,11 +19,14 @@ type Bot struct {
 	closeOnce sync.Once
 	conn      Conn
 
-	handlers                  map[uint32]packetHandler
-	tasks                     chan task
-	pendingItemStackResponses map[int32]*inventory.History
+	handlers map[uint32]packetHandler
+	tasks    chan task
 
-	currentRequestID int32
+	pendingItemStackRequests map[int32]*itemStackRequest
+	// startedItemStackRequests collects the requests made by the running
+	// ExecuteInventoryAction, nil outside of one.
+	startedItemStackRequests *[]*itemStackRequest
+	currentRequestID         int32
 
 	currentContainerID uint32
 	currentContainer   *actor.Container
@@ -44,15 +47,15 @@ type Bot struct {
 // NewBot ...
 func NewBot(conn Conn, logger *slog.Logger) *Bot {
 	bot := &Bot{
-		closed:                    make(chan struct{}),
-		conn:                      conn,
-		handlers:                  make(map[uint32]packetHandler),
-		tasks:                     make(chan task, 256),
-		pendingItemStackResponses: make(map[int32]*inventory.History),
-		packets:                   make(chan packet.Packet, packetBuf),
-		chatOut:                   make(chan string, chatOutBuf),
-		chatParts:                 make(chan string),
-		logger:                    logger,
+		closed:                   make(chan struct{}),
+		conn:                     conn,
+		handlers:                 make(map[uint32]packetHandler),
+		tasks:                    make(chan task, 256),
+		pendingItemStackRequests: make(map[int32]*itemStackRequest),
+		packets:                  make(chan packet.Packet, packetBuf),
+		chatOut:                  make(chan string, chatOutBuf),
+		chatParts:                make(chan string),
+		logger:                   logger,
 	}
 	bot.a = actor.Config{
 		Conn:      conn,
