@@ -176,6 +176,14 @@ func (a *Actor) SetHeldSlot(slot int) error {
 	})
 }
 
+// SelectedByServer sets the held slot that the server chose for the Actor. The
+// server knows it already, so nothing is sent.
+func (a *Actor) SelectedByServer(slot int) {
+	if slot >= 0 && slot <= 8 {
+		a.heldSlot = slot
+	}
+}
+
 // HeldItem returns item in the held slot.
 func (a *Actor) HeldItem() item.Stack {
 	it, _ := a.Inventory().Item(a.heldSlot)

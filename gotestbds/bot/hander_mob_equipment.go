@@ -20,6 +20,10 @@ func (*MobEquipmentHandler) Handle(p packet.Packet, b *Bot, a *actor.Actor) erro
 		if inv == nil {
 			return fmt.Errorf("unknown windowID: %d", equipment.WindowID)
 		}
+		if equipment.WindowID == protocol.WindowIDInventory {
+			// A script selected the slot. BDS refuses clicks made with another.
+			a.SelectedByServer(int(equipment.HotBarSlot))
+		}
 		return nil
 	}
 
