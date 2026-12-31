@@ -43,6 +43,8 @@ type movementData struct {
 	// Tick loop is 20 Hz and single-threaded — unthrottled FindPath on every
 	// stuck tick stalls the bot.
 	repathCooldown int
+	// jumped is set from Jump until the tick that leaves the ground.
+	jumped bool
 	// fruitlessRepaths counts consecutive re-paths that made no progress.
 	fruitlessRepaths int
 	// emptyPathWaits counts ticks spent retrying while the start column is
@@ -232,8 +234,7 @@ func (a *Actor) Speed() float64 {
 	return mPerTick * multiplier
 }
 
-// Jump makes Actor jump.
-// for what ever reason it can not jump on the block.
+// Jump makes Actor jump. It leaves the ground on the next tick.
 func (a *Actor) Jump() {
 	ctx := event.C(a)
 	if a.Handler().HandleJump(ctx); ctx.Cancelled() {
@@ -251,6 +252,7 @@ func (a *Actor) Jump() {
 	}
 	vel[1] = jumpVel
 	a.SetVelocity(vel)
+	a.jumped = true
 }
 
 // Immobile ...
@@ -463,6 +465,14 @@ func (a *Actor) tickPhysicsOnly() {
 	}
 	a.physicsSkipStreak = 0
 
+	if a.jumped {
+		// The server jumps on the tick it is told to, so tell it along with the
+		// first position above the ground.
+		a.jumped = false
+		a.movementBitset.Set(packet.InputFlagStartJumping)
+		a.movementBitset.Set(packet.InputFlagJumping)
+		a.movementBitset.Set(packet.InputFlagJumpDown)
+	}
 	physicsTick := a.tickPhysics()
 	a.Move(physicsTick.Position(), a.Rotation())
 
@@ -612,7 +622,6 @@ func (a *Actor) MoveRawInput(input movement.Input, deltaRotation cube.Rotation) 
 
 // walk makes Actor simulate walking motion.
 func (a *Actor) walk(moveVec mgl64.Vec2, rotation cube.Rotation) mgl64.Vec3 {
-	// TODO implement 0.5 step.
 	moveVec = moveVec.Normalize()
 	move := mcmath.RotateVec2(moveVec, rotation.Yaw()).Mul(a.Speed())
 	return mgl64.Vec3{move.X(), 0, move.Y()}
@@ -642,10 +651,30 @@ func (a *Actor) resolveVelocity(vel mgl64.Vec3) {
 	}
 }
 
-// moveLimit ...
+// stepHeight is how high a player gets without a jump, such as onto a slab.
+const stepHeight = 0.5625
+
+// moveLimit returns where moving in the direction ends, given what is in the way.
 func (a *Actor) moveLimit(direction mgl64.Vec3) mgl64.Vec3 {
-	dPos, _, _ := physics.CheckCollision(a.World(), a.State().Box(), a.Position(), direction)
-	return dPos.Add(a.Position())
+	move := func(from, direction mgl64.Vec3) mgl64.Vec3 {
+		dPos, _, _ := physics.CheckCollision(a.World(), a.State().Box(), from, direction)
+		return from.Add(dPos)
+	}
+	start := a.Position()
+	straight := move(start, direction)
+	if !a.OnGround() || direction[1] != 0 {
+		return straight
+	}
+	raised := move(start, mgl64.Vec3{0, stepHeight})
+	over := move(raised, direction)
+	if horizontalDistance(start, over) < horizontalDistance(start, straight)+0.001 {
+		return straight
+	}
+	return move(over, mgl64.Vec3{0, start[1] - raised[1]})
+}
+
+func horizontalDistance(a, b mgl64.Vec3) float64 {
+	return math.Hypot(b[0]-a[0], b[2]-a[2])
 }
 
 // fillInput fills input flags into movementBitset.

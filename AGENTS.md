@@ -171,8 +171,6 @@ when its issue is closed.
   tool `get_inventory` does not, so check with `hasitem`.
 - **Moving items inside the inventory needs an open container** (#24). A single chest
   is reported with 54 slots, but only 27 exist (#28).
-- **`navigateToBlock` stops at a step of one block** (#68), and takes every add-on
-  block for a full cube (#36). Walk on flat ground, or use `tp`.
 - **A dead or lost bot does not come back.** After a death (#57), or when every
   instruction answers `unknown bot` although `botRunning` is `true` (#60), stop the
   environment and start a new one.
