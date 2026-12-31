@@ -1,0 +1,19 @@
+{
+  "format_version": "1.26.70",
+  "minecraft:block": {
+    "description": {
+      "identifier": "example:chest",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:block_entity": {
+        "container": {
+          "slot_count": 27,
+          "title": "Example chest"
+        }
+      }
+    }
+  }
+}

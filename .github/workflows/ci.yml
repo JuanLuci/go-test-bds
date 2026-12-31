@@ -291,12 +291,15 @@ jobs:
           # --- patch experiments ---
           go run ./cmd/enable-experiments bds/worlds/e2e/level.dat
 
-          # --- install fixture pack ---
+          # --- install fixture pack and the example add-on it tests ---
           WORLD=bds/worlds/e2e
           mkdir -p "$WORLD/behavior_packs/gotestbds_e2e/scripts"
           cp testdata/e2e-pack/manifest.json "$WORLD/behavior_packs/gotestbds_e2e/"
           cp testdata/e2e-pack/scripts/main.js "$WORLD/behavior_packs/gotestbds_e2e/scripts/"
-          cp testdata/e2e-pack/world_behavior_packs.json "$WORLD/"
+          cp -r testdata/example-pack "$WORLD/behavior_packs/gotestbds_example"
+          jq -s 'map({pack_id: .header.uuid, version: .header.version})' \
+            testdata/e2e-pack/manifest.json testdata/example-pack/manifest.json \
+            > "$WORLD/world_behavior_packs.json"
           mkdir -p bds/behavior_packs/gotestbds_e2e/scripts
           cp testdata/e2e-pack/manifest.json bds/behavior_packs/gotestbds_e2e/
           cp testdata/e2e-pack/scripts/main.js bds/behavior_packs/gotestbds_e2e/scripts/
@@ -348,10 +351,10 @@ jobs:
           sleep 3
           kill -0 "$(cat capture.pid)" 2>/dev/null || echo "::warning::capture harness did not start"
 
-          echo "scriptevent gotestbds:run {\"runId\":\"${RUN_ID}\",\"bots\":1}" > bds/bds.in
+          echo "scriptevent gotestbds:run {\"runId\":\"${RUN_ID}\",\"bots\":1,\"suites\":[\"protocol\",\"example\"]}" > bds/bds.in
 
           RESULT=""
-          for i in $(seq 1 180); do
+          for i in $(seq 1 300); do
             if grep -q 'GOTESTBDS_E2E_RESULT:' bds.log 2>/dev/null; then
               RESULT=$(grep 'GOTESTBDS_E2E_RESULT:' bds.log | tail -n 1)
               break

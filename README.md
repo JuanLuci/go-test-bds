@@ -133,6 +133,12 @@ await ctx.bot.clickThrough({
 });
 ```
 
+For a complete example, [`testdata/example-pack`](testdata/example-pack) is a
+small add-on with a chest, a furnace and a first-use form, and
+[`exampleSuite.ts`](scripts/e2e/exampleSuite.ts) tests it. The add-on has no test
+code: the suite is in another pack in the same world, uses the blocks as a player
+would, and counts the items on the server. CI runs both.
+
 `bot.closeForm()` dismisses whatever is open (action, modal, or custom).
 
 `bot.getForm()` and `bot.waitForForm()` return the menu or modal body in
