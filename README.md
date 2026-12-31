@@ -291,6 +291,16 @@ That returns null when nobody is rendering. The same test runs in CI with or
 without a viewer. Stills and one `run.webm` show up as artefacts on `testEnd`
 and `runEnd`.
 
+The first run with `--viewer` downloads the vanilla textures. Bots join and take
+instructions meanwhile; the page says "loading textures…" and a screenshot waits
+for them until its timeout. If the download fails, the bots carry on and the
+viewer draws placeholders until the next start. To record from the first second,
+download them beforehand, from this repository:
+
+```bash
+go run ./cmd/fetch-baseline artifacts/.cache   # <viewer artefacts>/.cache
+```
+
 Pack-specific HUD, title tokens, and form routing live in an extension
 directory (`--viewer-extensions`). The viewer paints the server's JSON UI
 without per-pack code. The extension API is in

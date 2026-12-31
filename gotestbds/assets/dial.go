@@ -40,7 +40,12 @@ func WireDialer(d *minecraft.Dialer, m *Manager) {
 		return
 	}
 	d.DownloadResourcePack = func(id uuid.UUID, version string, current, total int) bool {
-		return m.ShouldDownload(id, version)
+		if !m.ShouldDownload(id, version) {
+			return false
+		}
+		// The dial does not return until the pack has arrived.
+		m.log.Info("downloading a server resource pack before joining", "uuid", id, "version", version)
+		return true
 	}
 }
 

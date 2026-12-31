@@ -808,6 +808,11 @@ gitignored cache — never committed.
 
 Endpoints (available when the viewer was started with an asset manager):
 
+The hub listens before the baseline has been fetched. Until it is on the stack,
+a request to any endpoint in this section except `/skin` is held open rather
+than answered. If the baseline could not be loaded, they answer `503` with the
+reason and keep doing so until the process restarts.
+
 ### `GET /packs`
 
 Resolved stack, lowest priority first:

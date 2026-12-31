@@ -148,6 +148,12 @@
   vanilla block-and-state list. Pack precedence follows `ResourcePackStack`
   order with later winning, and a subpack is the highest
   `memory_performance_tier` at or below the device tier.
+- The vanilla baseline loads in the background (`assets.Start`), so a bot can
+  join, tick and be driven before the pack stack exists. `Manager.Stack()` is nil
+  until then and is what tick code reads; only HTTP handlers may use
+  `Manager.Wait`. `/packs` and `/asset` hold early requests instead of answering
+  503 because the web app asks once per page and draws placeholders for good when
+  that fails.
 - Headless capture runs Chromium on software SwiftShader, which sets the real
   limits. Drawing every block as an instance (~536k) made `page.screenshot()`
   exceed 30 s; emitting only air-exposed faces (~95k) brings it to ~70 ms, so

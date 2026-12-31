@@ -101,9 +101,10 @@ func main() {
 		}
 		// Assets are what make the render faithful, not what makes the run
 		// valid: a missing baseline or a blocked network must cost textures,
-		// never a verdict. The viewer carries on with placeholder geometry and
-		// says so, loudly enough to act on.
-		assetM, err := assets.New(ctx, assets.Options{
+		// never a verdict, and a slow one must not hold up the bots. They load
+		// in the background; without them the viewer carries on with
+		// placeholder geometry and says so, loudly enough to act on.
+		assetM := assets.Start(ctx, assets.Options{
 			CacheDir:              cacheDir,
 			BaselineTag:           baselineTag,
 			AcceptServerPacks:     config.Viewer.AcceptServerPacks,
@@ -111,11 +112,6 @@ func main() {
 			MemoryPerformanceTier: config.Viewer.MemoryPerformanceTier,
 			Logger:                logger.With("src", "assets"),
 		})
-		if err != nil {
-			logger.Error("viewer assets unavailable; rendering placeholders",
-				"error", err, "cache", cacheDir, "baseline", baselineTag)
-			assetM = nil
-		}
 		hub, err = viewer.New(viewer.Options{
 			Address:          config.Viewer.Address,
 			Radius:           config.Viewer.Radius,

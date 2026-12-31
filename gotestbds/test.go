@@ -95,7 +95,7 @@ func (t *Test) runSession(ctx context.Context, reconnecting bool) error {
 		defer t.Viewer.Unregister(botName)
 	}
 
-	t.Logger.Debug("dialing", "address", t.RemoteAddress)
+	t.Logger.Info("dialing", "address", t.RemoteAddress)
 	conn, err := t.dial(ctx, reconnecting)
 	if err != nil {
 		return err
