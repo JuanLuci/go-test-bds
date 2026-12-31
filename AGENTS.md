@@ -235,6 +235,8 @@ when its issue is closed.
   block when it is due, and then the next block that appears there, until
   `AbortBreak`. So every break ends with one. With a tool whose speed the bot does not
   know, the block is gone before the bot expects it.
+- `StartJumping` and `SneakDown` in `PlayerAuthInput` move the player. Scripts hear of
+  the buttons (`playerButtonInput`, `inputInfo`) only through the `...Raw` flags.
 - A sub-chunk request answered `SubChunkResultSuccessAllAir` carries **no
   payload**, so a decode loop that skips every non-`Success` entry never retires
   it, the column's pending count never reaches zero, and every column with sky

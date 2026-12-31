@@ -413,6 +413,7 @@ func (a *Actor) Tick() {
 		if steered {
 			a.checkSteering(before)
 		}
+		a.tickButtons()
 		a.SendMovement()
 		a.clearMovement()
 	}

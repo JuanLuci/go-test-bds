@@ -26,6 +26,7 @@ import {
   seconds,
   sleep,
   type TestSuite,
+  ticks,
   waitFor,
 } from "../index";
 
@@ -659,6 +660,44 @@ export const protocolSuite: TestSuite = defineSuite({
         // It puts a block back that breaks too early.
         player.addEffect("minecraft:mining_fatigue", 600, { amplifier: 0 });
         await mine();
+      },
+    },
+    {
+      name: "a script hears of the jump and sneak buttons",
+      async run(ctx) {
+        const { player } = ctx.bot;
+        let events: string[] = [];
+        const sub = world.afterEvents.playerButtonInput.subscribe((event) => {
+          if (event.player.id === player.id)
+            events.push(`${event.button} ${event.newButtonState}`);
+        });
+        ctx.track(() => {
+          world.afterEvents.playerButtonInput.unsubscribe(sub);
+          void ctx.bot.setSneaking(false);
+        });
+        const heard = async (button: string, act: () => Promise<void>) => {
+          events = [];
+          await act();
+          await assertEventually(() => events.length >= 2, {
+            description: `both events of ${button}`,
+          });
+          assertEquals(
+            events.join(),
+            `${button} Pressed,${button} Released`,
+            "events",
+          );
+        };
+
+        await heard("Jump", () => ctx.bot.jump());
+        await heard("Jump", () => ctx.bot.holdInput({ jump: true, ticks: 5 }));
+        await heard("Sneak", async () => {
+          await ctx.bot.setSneaking(true);
+          await sleep(ticks(5));
+          await ctx.bot.setSneaking(false);
+        });
+        await heard("Sneak", () =>
+          ctx.bot.holdInput({ sneak: true, ticks: 5 }),
+        );
       },
     },
   ],

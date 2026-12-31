@@ -430,6 +430,7 @@ export class Bot {
   /**
    * Holds movement input for a number of actor ticks (the bot ticks at 20 Hz).
    * While riding, the input steers the vehicle instead of walking the player.
+   * Every button is let go at the end, sneaking included.
    *
    * @param input Stick and buttons, plus how many ticks to hold them.
    * @param options Timeout overrides. Defaults to a budget that covers the hold.
