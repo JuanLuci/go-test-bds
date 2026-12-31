@@ -328,8 +328,8 @@ when its issue is closed.
 - Dragonfly/gophertunnel upgrades broke several things worth remembering: the
   `chunk` package now takes a `BlockRegistry` rather than an air runtime id
   (`world.DefaultBlockRegistry`); `block.BreakDuration` takes a
-  `block.BreakContext` and applies the airborne/underwater/haste/fatigue
-  multipliers itself, so callers must not re-apply them; several packet fields
+  `block.BreakContext` and counts Haste and Mining Fatigue twice there, unlike BDS,
+  so the actor has its own `breakDuration`; several packet fields
   widened from `byte`/`uint32` to `int32`; and the `go:linkname` hack for
   `finaliseBlockRegistry` must be replaced with
   `world.DefaultBlockRegistry.Finalize()`.

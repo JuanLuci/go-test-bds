@@ -630,6 +630,7 @@ export const protocolSuite: TestSuite = defineSuite({
         const block = () => player.dimension.getBlock(place)?.typeId;
         player.dimension.fillBlocks(floor, "minecraft:stone");
         ctx.track(() => {
+          player.removeEffect("minecraft:mining_fatigue");
           player.setGameMode(mode);
           player.teleport(before);
           setBlock("minecraft:air");
@@ -654,6 +655,10 @@ export const protocolSuite: TestSuite = defineSuite({
         setBlock("minecraft:dirt");
         await sleep(seconds(2));
         assertEquals(block(), "minecraft:dirt", "block put back by a script");
+
+        // It puts a block back that breaks too early.
+        player.addEffect("minecraft:mining_fatigue", 600, { amplifier: 0 });
+        await mine();
       },
     },
   ],

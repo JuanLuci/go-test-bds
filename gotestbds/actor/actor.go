@@ -267,23 +267,64 @@ func (a *Actor) BreakTime(pos cube.Pos) time.Duration {
 			return duration
 		}
 	}
-	_, aquaAffinity := a.Armour().Helmet().Enchantment(enchantment.AquaAffinity)
-	ctx := block.BreakContext{
-		Airborne:     !a.OnGround(),
-		Underwater:   a.InsideOfWater(),
-		AquaAffinity: aquaAffinity,
-	}
+	return breakDuration(bl, a.HeldItem(), a.miningSpeed())
+}
+
+// miningSpeed returns how fast the Actor mines, where 1 is standing on the ground
+// without effects.
+func (a *Actor) miningSpeed() float64 {
+	var haste, fatigue int
 	for e := range a.Effects() {
 		switch e.Type() {
-		case effect.Haste:
-			ctx.HasteLevel = e.Level()
+		case effect.Haste, effect.ConduitPower:
+			haste = max(haste, e.Level())
 		case effect.MiningFatigue:
-			ctx.MiningFatigueLevel = e.Level()
-		case effect.ConduitPower:
-			ctx.ConduitPowerLevel = e.Level()
+			fatigue = e.Level()
 		}
 	}
-	return block.BreakDuration(bl, a.HeldItem(), ctx)
+	speed := (1 + 0.2*float64(haste)) * math.Pow(0.3, float64(fatigue))
+	if _, aquaAffinity := a.Armour().Helmet().Enchantment(enchantment.AquaAffinity); a.InsideOfWater() && !aquaAffinity {
+		speed /= 5
+	}
+	if !a.OnGround() {
+		speed /= 5
+	}
+	return speed
+}
+
+// breakDuration is block.BreakDuration with a speed instead of a BreakContext. There
+// each level of Haste and Mining Fatigue counts a second time, by 1.2 and 0.7, and
+// BDS does not do that: it puts a block back that breaks after that time.
+func breakDuration(b w.Block, held item.Stack, speed float64) time.Duration {
+	breakable, ok := b.(block.Breakable)
+	if !ok {
+		return math.MaxInt64
+	}
+	info := breakable.BreakInfo()
+	if info.Hardness <= 0 {
+		return 0
+	}
+	tool, ok := held.Item().(item.Tool)
+	if !ok {
+		tool = item.ToolNone{}
+	}
+	ticks := info.Hardness * 100 / speed
+	if info.Harvestable(tool) {
+		ticks = info.Hardness * 30 / speed
+		if info.Effective(tool) {
+			efficiency := tool.BaseMiningEfficiency(b)
+			if e, ok := held.Enchantment(enchantment.Efficiency); ok {
+				efficiency += enchantment.Efficiency.Addend(e.Level())
+			}
+			ticks /= efficiency
+		}
+	}
+	if ticks <= 1 {
+		// The block breaks within a single tick.
+		return 0
+	}
+	// Without the rest that dividing leaves, or 50 ticks become 51.
+	return time.Duration(math.Ceil(ticks-1e-6)) * time.Second / 20
 }
 
 // InsideOfWater returns whether the Actor is inside the water.

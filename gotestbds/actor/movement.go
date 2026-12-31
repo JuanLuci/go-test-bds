@@ -265,9 +265,7 @@ func (a *Actor) Jump() {
 func (a *Actor) jumpVelocity() float64 {
 	vel := 0.42
 	if e, ok := a.Effect(effect.JumpBoost); ok {
-		// The bot keeps the amplifier that the server sends, which is 0 for the
-		// first level.
-		vel += float64(e.Level()+1) / 10
+		vel += float64(e.Level()) / 10
 	}
 	return vel
 }
