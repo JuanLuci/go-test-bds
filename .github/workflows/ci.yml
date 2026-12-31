@@ -400,3 +400,72 @@ jobs:
           name: e2e-viewer-artefacts
           path: artefacts
           retention-days: 14
+
+  # Four environments at once, each with its own server, world and bot, driven
+  # through the command an agent would use.
+  environments:
+    name: Environments (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Bundle e2e fixture pack
+        run: |
+          npm ci
+          npm run build:e2e-pack
+
+      - name: Build bot binary
+        run: go build -o "bin/gotestbds$(go env GOEXE)" ./
+
+      - name: Unit tests
+        run: go test -count=1 ./gotestbds/env
+
+      - name: Four environments against live BDS
+        run: |
+          # Git Bash paths such as /d/a mean nothing to a Windows program.
+          root=$PWD
+          if [ "$RUNNER_OS" = Windows ]; then root=$(cygpath -m "$PWD"); fi
+          export GOTESTBDS_LIVE_BINARY="$root/bin/gotestbds$(go env GOEXE)"
+          export GOTESTBDS_LIVE_PACK="$root/testdata/e2e-pack"
+          export GOTESTBDS_LIVE_LOGS="$root/env-logs"
+          go test -count=1 -v -timeout 15m -run '^TestLiveFourEnvironments$' ./gotestbds/env
+
+      - name: Nothing is left running
+        if: always()
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            left=$(tasklist | grep -iE 'bedrock_server|gotestbds' || true)
+          else
+            left=$(pgrep -a 'bedrock_server|gotestbds' || true)
+          fi
+          echo "left: ${left:-nothing}"
+          test -z "$left"
+
+      - name: Upload environment logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: environment-logs-${{ matrix.os }}
+          path: env-logs
+          if-no-files-found: warn
+          retention-days: 14

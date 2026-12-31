@@ -1,0 +1,386 @@
+package env
+
+import (
+	"bytes"
+	"context"
+	"crypto/subtle"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/smell-of-curry/go-test-bds/internal/leveldat"
+)
+
+var (
+	serverStarted = regexp.MustCompile(`Server started`)
+	// BDS does not always exit after this line, but nothing can reach it.
+	portInUse = regexp.MustCompile(`(?i)port .*(in use|occupied)`)
+)
+
+// supervisor owns the processes of one environment. It runs detached from the
+// command that created it and is the only thing holding the server's console.
+type supervisor struct {
+	dir string
+	log *slog.Logger
+
+	mu    sync.Mutex
+	state *state
+	bds   *child
+	stdin io.WriteCloser
+
+	// stop ends the environment. Safe to call more than once.
+	stop context.CancelFunc
+}
+
+// supervise runs the environment in dir until it is stopped or its server ends.
+func supervise(dir string) error {
+	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	s, err := readState(dir)
+	if err != nil {
+		return err
+	}
+	if err := ownChildren(); err != nil {
+		return fmt.Errorf("take ownership of child processes: %w", err)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	sv := &supervisor{dir: dir, log: log, state: s, stop: cancel}
+	self, err := identify(os.Getpid())
+	if err != nil {
+		return err
+	}
+	console, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{Handler: sv.console(), ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = srv.Serve(console) }()
+	defer srv.Close()
+	if err := sv.update(func(s *state) {
+		s.Supervisor = self
+		s.ConsoleAddress = "http://" + console.Addr().String()
+	}); err != nil {
+		return err
+	}
+
+	err = sv.run(ctx)
+	if ctx.Err() != nil {
+		// We were asked to stop, so whatever broke off is not a failure.
+		err = nil
+	}
+	if err != nil {
+		log.Error("environment ended", "error", err)
+	}
+	return errors.Join(err, sv.update(func(s *state) {
+		s.Info.Status = StatusStopped
+		if err != nil {
+			s.Info.Error = err.Error()
+		}
+	}))
+}
+
+func (sv *supervisor) update(change func(*state)) error {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	change(sv.state)
+	return writeState(sv.dir, sv.state)
+}
+
+func (sv *supervisor) run(ctx context.Context) error {
+	info := sv.state.Info
+	starting, cancel := context.WithTimeout(ctx, sv.state.StartTimeout)
+	defer cancel()
+
+	// The first boot only creates the world: experiments and packs have to be
+	// in place before the server reads them.
+	if err := sv.createWorld(starting); err != nil {
+		return err
+	}
+	if err := leveldat.EnsureExperiments(filepath.Join(info.World, "level.dat")); err != nil {
+		return fmt.Errorf("enable experiments: %w", err)
+	}
+	if err := installPacks(sv.state.Packs, filepath.Join(sv.dir, "packs"), info.World); err != nil {
+		return fmt.Errorf("install packs: %w", err)
+	}
+
+	joined := regexp.MustCompile(`Player Spawned: ` + regexp.QuoteMeta(info.Bot) + `[ ,]`)
+	bds, watch, err := sv.startBDS(info.Logs.BDS, joined)
+	defer sv.stopBDS()
+	if err != nil {
+		return err
+	}
+	if err := watch.wait(starting, serverStarted, bds, "the server to start"); err != nil {
+		return err
+	}
+
+	bot, err := sv.startBot()
+	if bot != nil {
+		defer bot.stop(func() error { return askToExit(bot.cmd.Process) }, 10*time.Second)
+	}
+	if err != nil {
+		return err
+	}
+	// The server decides whether the bot is in, not the bot.
+	if err := watch.waitAlso(starting, joined, bds, bot, "the bot to join"); err != nil {
+		return err
+	}
+	if err := sv.update(func(s *state) { s.Info.Status = StatusRunning }); err != nil {
+		return err
+	}
+	sv.log.Info("environment running", "name", info.Name)
+
+	select {
+	case <-ctx.Done():
+	case <-bds.done:
+		return fmt.Errorf("the server exited: %v", exitReason(bds))
+	case <-bot.done:
+		// The server is still worth inspecting without its bot.
+		sv.log.Warn("the bot exited", "reason", exitReason(bot))
+		if err := sv.update(func(s *state) { s.Info.Error = "the bot exited: " + exitReason(bot) }); err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+		case <-bds.done:
+			return fmt.Errorf("the server exited: %v", exitReason(bds))
+		}
+	}
+	return nil
+}
+
+func exitReason(c *child) string {
+	if c.err != nil {
+		return c.err.Error()
+	}
+	return "exit status 0"
+}
+
+func (sv *supervisor) createWorld(ctx context.Context) error {
+	info := sv.state.Info
+	bds, watch, err := sv.startBDS(info.Logs.Boot)
+	defer sv.stopBDS()
+	if err != nil {
+		return err
+	}
+	return watch.wait(ctx, serverStarted, bds, "the first server boot")
+}
+
+// startBDS starts the server and watches its output for the given patterns.
+func (sv *supervisor) startBDS(logPath string, patterns ...*regexp.Regexp) (*child, *lineWatch, error) {
+	file, err := os.Create(logPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	dir := filepath.Join(sv.dir, "bds")
+	watch := newLineWatch(file, append(patterns, serverStarted, portInUse)...)
+	cmd := exec.Command(filepath.Join(dir, bdsBinary))
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "LD_LIBRARY_PATH="+dir)
+	cmd.Stdout, cmd.Stderr = watch, watch
+	// The pipe stays open for as long as the server runs: its console must not
+	// reach the end of input.
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		_ = file.Close()
+		return nil, nil, err
+	}
+	bds, err := startChild(cmd)
+	if err != nil {
+		_ = file.Close()
+		return nil, nil, fmt.Errorf("start the server: %w", err)
+	}
+	go func() {
+		<-bds.done
+		_ = file.Close()
+	}()
+	sv.mu.Lock()
+	sv.bds, sv.stdin = bds, stdin
+	sv.mu.Unlock()
+	return bds, watch, sv.update(func(s *state) { s.BDS = bds.id })
+}
+
+func (sv *supervisor) stopBDS() {
+	sv.mu.Lock()
+	bds, stdin := sv.bds, sv.stdin
+	sv.bds, sv.stdin = nil, nil
+	sv.mu.Unlock()
+	if bds == nil {
+		return
+	}
+	bds.stop(func() error {
+		_, err := io.WriteString(stdin, "stop\n")
+		return err
+	}, 30*time.Second)
+	_ = stdin.Close()
+}
+
+// botEnv drops GOTESTBDS_* settings that would point every environment's bot at
+// the same viewer, recording or server. What is left cannot collide.
+func botEnv() []string {
+	keep := map[string]bool{
+		"GOTESTBDS_CONTROL_TOKEN":              true,
+		"GOTESTBDS_LOG_LEVEL":                  true,
+		"GOTESTBDS_ITEM_INTERACTION_TRANSPORT": true,
+		"GOTESTBDS_STACK_DIR":                  true,
+	}
+	var out []string
+	for _, entry := range os.Environ() {
+		if key, _, _ := strings.Cut(entry, "="); !strings.HasPrefix(key, "GOTESTBDS_") || keep[key] {
+			out = append(out, entry)
+		}
+	}
+	return out
+}
+
+func (sv *supervisor) startBot() (*child, error) {
+	info := sv.state.Info
+	self, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	file, err := os.Create(info.Logs.Bot)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	cmd := exec.Command(self,
+		"--address", info.ServerAddress,
+		"--name", info.Bot,
+		"--bots", "1",
+		"--control", "127.0.0.1:"+strconv.Itoa(info.Ports.Control),
+	)
+	// The runner writes its config.toml to the working directory.
+	cmd.Dir = filepath.Join(sv.dir, "bot")
+	cmd.Env = botEnv()
+	cmd.Stdout, cmd.Stderr = file, file
+	bot, err := startChild(cmd)
+	if err != nil {
+		return nil, fmt.Errorf("start the bot: %w", err)
+	}
+	return bot, sv.update(func(s *state) { s.BotProcess = bot.id })
+}
+
+// console is the supervisor's own API, used by `env exec` and `env down`.
+func (sv *supervisor) console() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /command", func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(io.LimitReader(r.Body, 1<<16))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if err := sv.command(string(body)); err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+		}
+	})
+	mux.HandleFunc("POST /stop", func(http.ResponseWriter, *http.Request) { sv.stop() })
+	token := []byte(sv.state.ConsoleToken)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), token) != 1 {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+
+func (sv *supervisor) command(line string) error {
+	if err := checkCommand(line); err != nil {
+		return err
+	}
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	if sv.stdin == nil || sv.state.Info.Status != StatusRunning {
+		return errors.New("the server is not running")
+	}
+	_, err := io.WriteString(sv.stdin, line+"\n")
+	return err
+}
+
+// checkCommand keeps one call to one console line.
+func checkCommand(line string) error {
+	if strings.TrimSpace(line) == "" || strings.ContainsAny(line, "\r\n") {
+		return errors.New("want exactly one line of console input")
+	}
+	return nil
+}
+
+// lineWatch writes output through to a file and notes which patterns appeared.
+type lineWatch struct {
+	out io.Writer
+
+	mu      sync.Mutex
+	partial []byte
+	seen    map[*regexp.Regexp]chan struct{}
+	matched map[*regexp.Regexp]bool
+}
+
+func newLineWatch(out io.Writer, patterns ...*regexp.Regexp) *lineWatch {
+	w := &lineWatch{out: out, seen: map[*regexp.Regexp]chan struct{}{}, matched: map[*regexp.Regexp]bool{}}
+	for _, p := range patterns {
+		w.seen[p] = make(chan struct{})
+	}
+	return w
+}
+
+func (w *lineWatch) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.partial = append(w.partial, p...)
+	for {
+		end := bytes.IndexByte(w.partial, '\n')
+		if end < 0 {
+			break
+		}
+		line := w.partial[:end]
+		for pattern, seen := range w.seen {
+			if !w.matched[pattern] && pattern.Match(line) {
+				w.matched[pattern] = true
+				close(seen)
+			}
+		}
+		w.partial = w.partial[end+1:]
+	}
+	return w.out.Write(p)
+}
+
+func (w *lineWatch) wait(ctx context.Context, pattern *regexp.Regexp, bds *child, what string) error {
+	return w.waitAlso(ctx, pattern, bds, nil, what)
+}
+
+// waitAlso waits for a pattern and fails early when the server, or the bot if
+// there is one, ends first.
+func (w *lineWatch) waitAlso(ctx context.Context, pattern *regexp.Regexp, bds, bot *child, what string) error {
+	var botDone <-chan struct{}
+	if bot != nil {
+		botDone = bot.done
+	}
+	select {
+	case <-w.seen[pattern]:
+		return nil
+	case <-w.seen[portInUse]:
+		return fmt.Errorf("waiting for %s: a server port was taken by another program", what)
+	case <-bds.done:
+		return fmt.Errorf("waiting for %s: the server exited: %s", what, exitReason(bds))
+	case <-botDone:
+		return fmt.Errorf("waiting for %s: the bot exited: %s", what, exitReason(bot))
+	case <-ctx.Done():
+		return fmt.Errorf("waiting for %s: %w", what, ctx.Err())
+	}
+}

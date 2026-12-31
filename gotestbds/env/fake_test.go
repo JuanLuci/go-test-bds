@@ -1,0 +1,137 @@
+package env
+
+import (
+	"bufio"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/sandertv/gophertunnel/minecraft/nbt"
+)
+
+// The test binary plays every part: `up` starts os.Executable() as supervisor
+// and bot, and the server folder given to it holds a copy named like BDS. The
+// processes, ports, files and signals are therefore real; only the game is not.
+func TestMain(m *testing.M) {
+	switch {
+	case filepath.Base(os.Args[0]) == bdsBinary:
+		os.Exit(fakeBDS())
+	case len(os.Args) > 1 && os.Args[1] == "env":
+		os.Exit(Main(os.Args[2:], os.Stdout, os.Stderr))
+	case len(os.Args) > 1 && os.Args[1] == "--address":
+		os.Exit(fakeBot())
+	}
+	os.Exit(m.Run())
+}
+
+// fakeBDS mimics what environments rely on: it works in the current directory,
+// binds the configured ports plus the default one when LAN visibility is on,
+// creates a missing world and stops on "stop" or the end of its input.
+func fakeBDS() int {
+	props := map[string]string{"enable-lan-visibility": "true"}
+	raw, err := os.ReadFile("server.properties")
+	if err != nil {
+		fmt.Println(err)
+		return 1
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if key, value, ok := strings.Cut(line, "="); ok {
+			props[key] = strings.TrimSpace(value)
+		}
+	}
+	if props["fake-crash"] == "true" {
+		fmt.Println("[ERROR] fake crash")
+		return 7
+	}
+	listen := func(network, address string) net.Listener {
+		l, err := net.Listen(network, address)
+		if err != nil {
+			fmt.Printf("[ERROR] Port [%s] may be in use by another process.\n", address)
+		}
+		return l
+	}
+	game := listen("tcp4", ":"+props["server-port"])
+	if game == nil {
+		return 1
+	}
+	if props["enable-lan-visibility"] == "true" && listen("tcp4", ":19132") == nil {
+		return 1
+	}
+	world := filepath.Join("worlds", props["level-name"])
+	if _, err := os.Stat(world); err != nil {
+		if err := writeLevelDat(world); err != nil {
+			fmt.Println(err)
+			return 1
+		}
+		fmt.Println("[INFO] created", world)
+	}
+	for _, kind := range []packKind{behaviorPack, resourcePack} {
+		if raw, err := os.ReadFile(filepath.Join(world, "world_"+string(kind)+"_packs.json")); err == nil {
+			fmt.Printf("[INFO] %s packs %s\n", kind, strings.Join(strings.Fields(string(raw)), ""))
+		}
+	}
+	fmt.Println("[INFO] Server started.")
+	go func() {
+		for {
+			conn, err := game.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				name, _ := bufio.NewReader(conn).ReadString('\n')
+				fmt.Printf("[INFO] Player Spawned: %s xuid: , pfid: 0\n", strings.TrimSpace(name))
+			}()
+		}
+	}()
+	in := bufio.NewScanner(os.Stdin)
+	for in.Scan() {
+		if in.Text() == "stop" {
+			fmt.Println("[INFO] Quit correctly")
+			return 0
+		}
+		fmt.Println("[INFO] console:", in.Text())
+	}
+	return 0
+}
+
+func writeLevelDat(world string) error {
+	if err := os.MkdirAll(world, 0o755); err != nil {
+		return err
+	}
+	body, err := nbt.MarshalEncoding(map[string]any{"LevelName": "fake"}, nbt.LittleEndian)
+	if err != nil {
+		return err
+	}
+	raw := binary.LittleEndian.AppendUint32(nil, 10)
+	raw = binary.LittleEndian.AppendUint32(raw, uint32(len(body)))
+	return os.WriteFile(filepath.Join(world, "level.dat"), append(raw, body...), 0o644)
+}
+
+// fakeBot joins and serves GET /bots like the real one.
+func fakeBot() int {
+	args := map[string]string{}
+	for i := 1; i+1 < len(os.Args); i += 2 {
+		args[os.Args[i]] = os.Args[i+1]
+	}
+	if args["--name"] == "Broken" {
+		fmt.Println("bot cannot join")
+		return 3
+	}
+	conn, err := net.Dial("tcp", strings.TrimPrefix(args["--address"], "http://"))
+	if err != nil {
+		fmt.Println(err)
+		return 1
+	}
+	fmt.Fprintln(conn, args["--name"])
+	http.HandleFunc("GET /bots", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"bots": []map[string]any{{"name": args["--name"], "online": true}}})
+	})
+	fmt.Println(http.ListenAndServe(args["--control"], nil))
+	return 1
+}

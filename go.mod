@@ -7,12 +7,14 @@ require (
 	github.com/FDUTCH/dummy_item_blocks v0.0.0-20251114174505-8e5ffc1c2c7c
 	github.com/df-mc/dragonfly v0.11.6
 	github.com/df-mc/go-nethernet v1.0.27-0.20261104184408-4c06b550759d
+	github.com/df-mc/jsonc v1.0.5
 	github.com/go-gl/mathgl v1.2.0
 	github.com/google/uuid v1.6.0
 	github.com/pion/ice/v4 v4.4.8
 	github.com/pion/webrtc/v4 v4.2.26
 	github.com/restartfu/gophig v1.1.0
 	github.com/sandertv/gophertunnel v1.64.0
+	golang.org/x/sys v0.41.0
 )
 
 require (
@@ -22,7 +24,6 @@ require (
 	github.com/df-mc/go-playfab/v2 v2.0.2 // indirect
 	github.com/df-mc/go-xsapi/v2 v2.0.3 // indirect
 	github.com/df-mc/goleveldb v1.1.9 // indirect
-	github.com/df-mc/jsonc v1.0.5 // indirect
 	github.com/df-mc/worldupgrader v1.0.22 // indirect
 	github.com/fsnotify/fsnotify v1.6.0 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.4 // indirect
@@ -53,7 +54,6 @@ require (
 	golang.org/x/exp v0.0.0-20250103183323-7d7fa50e5329 // indirect
 	golang.org/x/net v0.50.0 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect
-	golang.org/x/sys v0.41.0 // indirect
 	golang.org/x/text v0.34.0 // indirect
 	golang.org/x/time v0.14.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect

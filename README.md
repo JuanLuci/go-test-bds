@@ -203,6 +203,38 @@ Fire that from a script event:
 scriptevent yourns:run {"runId":"ci-123"}
 ```
 
+### One environment per agent
+
+Two test runs cannot share a server: they would overwrite each other's world and
+logs. `env` gives each one its own BDS, fresh world and bot, on ports it picks
+itself, and returns once the server has seen the bot join:
+
+```bash
+go build -o bin/gotestbds .
+bin/gotestbds env up --name agent-1 --pack ./my_addon.mcaddon
+bin/gotestbds env exec --name agent-1 "scriptevent yourns:run {}"
+bin/gotestbds env list
+bin/gotestbds env down --name agent-1
+```
+
+`up` prints JSON with the ports, the log paths and `controlAddress`, the base URL
+of the instruction API described above. `exec` types one line into the server
+console; the answer appears in `logs.bds`. `down` stops only what that
+environment started and deletes its folder, or keeps the world and logs with
+`--keep`.
+
+- `--pack` takes a pack folder, a folder of packs, or a `.mcpack`, `.mcaddon` or
+  `.zip`. The files are copied, so run `down` and `up` again after a change.
+- `--property key=value` sets anything else in `server.properties`. Defaults are
+  creative, peaceful and a view distance of 4.
+- BDS is downloaded from Mojang once, under the
+  [Minecraft EULA](https://www.minecraft.net/eula), and shared. The version is
+  pinned; `--bds-version latest` or `--bds-dir <folder>` picks another.
+- Everything lives below `--root`, `GOTESTBDS_ENV_ROOT` or your user cache.
+
+Works on Linux and Windows. On Windows the bot dials the machine's own network
+address, because joining a local BDS through `127.0.0.1` does not work there yet.
+
 ### What you can ask the bot to do
 
 | Act                                                            | Observe                                    |
