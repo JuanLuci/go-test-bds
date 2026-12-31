@@ -28,6 +28,10 @@ func (b *Bot) invByID(id uint32) *inventory.Handle {
 // WriteInventoryAction implement inventory.ActionWriter.
 func (b *Bot) WriteInventoryAction(action protocol.StackRequestAction, changes *inventory.History) {
 	// decrementing currentRequestID by 2, cause that's how vanilla client does it.
+	// Client request IDs are negative and odd (-1, -3, ...); BDS kicks on even ones.
+	if b.currentRequestID == 0 {
+		b.currentRequestID = 1
+	}
 	b.currentRequestID -= 2
 	b.pendingItemStackResponses[b.currentRequestID] = changes
 	_ = b.conn.WritePacket(&packet.ItemStackRequest{Requests: []protocol.ItemStackRequest{

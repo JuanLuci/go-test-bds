@@ -25,6 +25,27 @@ type Handle struct {
 	// containerID is an id of the inventory.
 	containerID  uint32
 	actionWriter ActionWriter
+	// slotContainer names the container enum BDS expects in stack requests.
+	// It is not the window ID: sending the window ID gets the client kicked.
+	slotContainer func(slot int) byte
+}
+
+// WithSlotContainer sets how a slot maps to its stack request container.
+func (source *Handle) WithSlotContainer(f func(slot int) byte) *Handle {
+	source.slotContainer = f
+	return source
+}
+
+// requestContainer returns the container enum used in stack requests.
+func (source *Handle) requestContainer(slot int) byte {
+	if source.slotContainer != nil {
+		return source.slotContainer(slot)
+	}
+	// The hotbar half of the player inventory is its own container.
+	if source.containerID == protocol.ContainerInventory && slot < 9 {
+		return protocol.ContainerHotBar
+	}
+	return byte(source.containerID)
 }
 
 // NewHandle ...
@@ -158,7 +179,7 @@ func (source *Handle) Size() int {
 // slotInfo ...
 func (source *Handle) slotInfo(slot int) protocol.StackRequestSlotInfo {
 	return protocol.StackRequestSlotInfo{
-		Container:      protocol.FullContainerName{ContainerID: byte(source.containerID)},
+		Container:      protocol.FullContainerName{ContainerID: source.requestContainer(slot)},
 		Slot:           byte(slot),
 		StackNetworkID: source.stackIds[slot],
 	}

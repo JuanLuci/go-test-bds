@@ -39,6 +39,9 @@ export interface ClickFormButton {
   index: number;
 }
 
+/** CloseContainer closes the open container. */
+export interface CloseContainer {}
+
 /** CommandMessage is one line of command output. */
 export interface CommandMessage {
   success: boolean;
@@ -308,6 +311,7 @@ export type InstructionAction =
   | "breakBlock"
   | "chat"
   | "clickFormButton"
+  | "closeContainer"
   | "command"
   | "customFormRespond"
   | "dialogueResponse"
@@ -362,6 +366,7 @@ export interface InstructionParametersByAction {
   breakBlock: BreakBlock;
   chat: Chat;
   clickFormButton: ClickFormButton;
+  closeContainer: CloseContainer;
   command: Command;
   customFormRespond: CustomFormRespond;
   dialogueResponse: DialogueResponse;
@@ -417,6 +422,7 @@ export type InstructionPayload =
   | { action: "breakBlock"; parameters: BreakBlock }
   | { action: "chat"; parameters: Chat }
   | { action: "clickFormButton"; parameters: ClickFormButton }
+  | { action: "closeContainer"; parameters: CloseContainer }
   | { action: "command"; parameters: Command }
   | { action: "customFormRespond"; parameters: CustomFormRespond }
   | { action: "dialogueResponse"; parameters: DialogueResponse }

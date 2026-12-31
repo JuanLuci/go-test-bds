@@ -50,7 +50,7 @@ func (c *Container) Source(w *world.World) (any, error) {
 // Inventory ...
 func (c *Container) Inventory() *inventory.Handle {
 	if c.handle == nil {
-		c.handle = inventory.NewHandle(c.inventorySizeByType(int(c.containerType)), uint32(c.pk.WindowID), c.actionWriter)
+		c.handle = inventory.NewHandle(c.inventorySizeByType(int(c.containerType)), uint32(c.pk.WindowID), c.actionWriter).WithSlotContainer(c.slotContainer)
 	}
 	return c.handle
 }
@@ -73,16 +73,38 @@ func (c *Container) inventorySizeByType(invType int) int {
 	case protocol.ContainerTypeBrewingStand, protocol.ContainerTypeHopper:
 		return 5
 	case protocol.ContainerTypeContainer:
-		chest := c.bl.(block.Chest)
-		if chest.Paired() {
-			return 54
+		if chest, ok := c.bl.(block.Chest); ok && !chest.Paired() {
+			return 27
 		}
-		return 27
+		// Custom block entities share this type and may hold any slot count.
+		return 54
 	case protocol.ContainerTypeFurnace, protocol.ContainerTypeBlastFurnace, protocol.ContainerTypeSmoker:
 		return 3
 	default:
-		return 3
+		return 54
 	}
+}
+
+// slotContainer maps a slot to the container enum used in stack requests.
+func (c *Container) slotContainer(slot int) byte {
+	furnace := func(ingredient byte) byte {
+		switch slot {
+		case 0:
+			return ingredient
+		case 1:
+			return protocol.ContainerFurnaceFuel
+		}
+		return protocol.ContainerFurnaceResult
+	}
+	switch int(c.containerType) {
+	case protocol.ContainerTypeFurnace:
+		return furnace(protocol.ContainerFurnaceIngredient)
+	case protocol.ContainerTypeBlastFurnace:
+		return furnace(protocol.ContainerBlastFurnaceIngredient)
+	case protocol.ContainerTypeSmoker:
+		return furnace(protocol.ContainerSmokerIngredient)
+	}
+	return protocol.ContainerLevelEntity
 }
 
 // Position returns position on the container.
