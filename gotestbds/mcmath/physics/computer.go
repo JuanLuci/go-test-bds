@@ -184,6 +184,8 @@ func blockBBoxsAround(source world.BlockSource, box cube.BBox) []cube.BBox {
 	}
 	minX, minY, minZ := int(math.Floor(min[0])), int(math.Floor(min[1])), int(math.Floor(min[2]))
 	maxX, maxY, maxZ := int(math.Ceil(max[0])), int(math.Ceil(max[1])), int(math.Ceil(max[2]))
+	// Fences and walls reach half a block above the block they are in.
+	minY--
 	if vol := (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1); vol < 0 || vol > maxSweepVolume {
 		return nil
 	}
@@ -218,8 +220,8 @@ const epsilon = 0.001
 func safeBBoxs(bl world.Block, pos cube.Pos, source world.BlockSource) (boxes []cube.BBox) {
 	defer func() {
 		if recover() != nil {
-			boxes = []cube.BBox{cube.Box(0, 0, 0, 1, 1, 1)}
+			boxes = []cube.BBox{fullCube}
 		}
 	}()
-	return bl.Model().BBox(pos, source)
+	return collisionBoxes(bl, pos, source)
 }

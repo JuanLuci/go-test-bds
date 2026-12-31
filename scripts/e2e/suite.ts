@@ -243,7 +243,8 @@ export const protocolSuite: TestSuite = defineSuite({
         const state = await ctx.bot.getState();
         const pos = {
           x: Math.floor(state.position.x),
-          y: Math.floor(state.position.y) - 1,
+          // The bot may stand on a low block such as mud.
+          y: Math.floor(state.position.y - 0.01),
           z: Math.floor(state.position.z),
         };
         const block = ctx.bot.player.dimension.getBlock(pos);
