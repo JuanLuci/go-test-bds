@@ -243,20 +243,14 @@ export const protocolSuite: TestSuite = defineSuite({
           items.setItem(0, new ItemStack(type, 3));
           await ctx.bot.getInventory();
         };
-        const move = async (
-          count: number,
-          source: { inventory: string; index: number },
-          destination: { inventory: string; index: number },
-        ) => {
+        const moveFirstSlot = async (inventory: string, index: number) => {
           await runAction(ctx.bot.player, "inventoryAction", {
             action: "move",
-            count,
-            source,
-            destination,
+            count: 3,
+            source: { inventory: "inventory", index: 0 },
+            destination: { inventory, index },
           });
         };
-        const moveFirstSlot = (inventory: string, index: number) =>
-          move(3, { inventory: "inventory", index: 0 }, { inventory, index });
 
         await give("minecraft:diamond");
         await ctx.bot.lookAt(pos);
@@ -303,9 +297,63 @@ export const protocolSuite: TestSuite = defineSuite({
           `a rejected move should report its status, got ${String(failure)}`,
         );
         assert(!items.getItem(10), "server should not have moved anything");
+      },
+    },
+    {
+      name: "the bot's inventory copy follows its own moves",
+      async run(ctx) {
+        const items = ctx.bot.player.getComponent(
+          "minecraft:inventory",
+        )?.container;
+        assertDefined(items, "player should have an inventory");
+        ctx.track(() => items.clearAll());
 
-        // From here on the bot's own copy has to match the server after every
-        // move. sync: false, because a forced resync would hide a stale copy.
+        const state = await ctx.bot.getState();
+        const pos = {
+          x: Math.floor(state.position.x),
+          y: Math.floor(state.position.y) - 1,
+          z: Math.floor(state.position.z),
+        };
+        const block = ctx.bot.player.dimension.getBlock(pos);
+        assertDefined(block, "server should see the block below the bot");
+        const restore = block.typeId;
+        ctx.track(() => block.setType(restore));
+        block.setType("minecraft:chest");
+        const chest = block.getComponent("minecraft:inventory")?.container;
+        assertDefined(chest, "chest should have a container");
+        ctx.track(() => chest.clearAll());
+        await assertEventually(
+          async () => (await ctx.bot.getBlock(pos)).name.includes("chest"),
+          { timeoutMs: seconds(15), description: "the chest to reach the bot" },
+        );
+
+        items.clearAll();
+        items.setItem(0, new ItemStack("minecraft:diamond", 3));
+        chest.setItem(4, new ItemStack("minecraft:emerald", 6));
+        await ctx.bot.getInventory();
+        await ctx.bot.lookAt(pos);
+        await ctx.bot.interactWithBlock(pos);
+        ctx.track(async () => {
+          await runAction(ctx.bot.player, "closeContainer", {});
+        });
+        await assertEventually(
+          async () => (await ctx.bot.getContainer())?.items.length === 1,
+          { timeoutMs: seconds(15), description: "the chest to open" },
+        );
+
+        const move = async (
+          count: number,
+          source: { inventory: string; index: number },
+          destination: { inventory: string; index: number },
+        ) => {
+          await runAction(ctx.bot.player, "inventoryAction", {
+            action: "move",
+            count,
+            source,
+            destination,
+          });
+        };
+        // sync: false, because a forced resync would hide a stale copy.
         const assertInSync = async (after: string) => {
           const inventory = await ctx.bot.getInventory({ sync: false });
           assertEquals(
@@ -325,8 +373,7 @@ export const protocolSuite: TestSuite = defineSuite({
         const main = { inventory: "inventory", index: 10 };
         const inChest = (index: number) => ({ inventory: "container", index });
 
-        await give("minecraft:diamond");
-        await assertInSync("a resync");
+        await assertInSync("opening the chest");
 
         await move(2, held, inChest(5));
         assertEquals(chest.getItem(5)?.amount, 2, "items in chest slot 5");
