@@ -254,3 +254,13 @@ func assertLocalPacket(t *testing.T, ctx context.Context, sender, receiver *neth
 		t.Fatal(ctx.Err())
 	}
 }
+
+func TestLoopbackBindIP(t *testing.T) {
+	ip := net.IPv4(127, 0, 0, 1)
+	if got := loopbackBindIP("windows", ip); got != nil {
+		t.Fatalf("windows: got %v, want every interface", got)
+	}
+	if got := loopbackBindIP("linux", ip); !got.Equal(ip) {
+		t.Fatalf("linux: got %v, want %v", got, ip)
+	}
+}

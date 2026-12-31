@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/url"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -96,7 +97,31 @@ func loopbackNetherNetAPI() *webrtc.API {
 	return webrtc.NewAPI(webrtc.WithSettingEngine(settings))
 }
 
-// literalLoopbackNetherNetAPI binds a single fresh UDP socket on the literal
+// loopbackBindIP returns the address to bind for a literal loopback target.
+//
+// BDS on Windows advertises its network addresses but no loopback candidate,
+// even with server-ip set to loopback, and Windows refuses to send from a
+// socket bound to loopback to any other address. Bind every interface there.
+// loopbackConn still limits the offer to the loopback candidate.
+func loopbackBindIP(goos string, ip net.IP) net.IP {
+	if goos == "windows" {
+		return nil
+	}
+	return ip
+}
+
+// loopbackConn reports the literal loopback address as its own. The ICE mux
+// would otherwise offer every interface of a socket bound to all of them.
+type loopbackConn struct {
+	*net.UDPConn
+	ip net.IP
+}
+
+func (c loopbackConn) LocalAddr() net.Addr {
+	return &net.UDPAddr{IP: c.ip, Port: c.UDPConn.LocalAddr().(*net.UDPAddr).Port}
+}
+
+// literalLoopbackNetherNetAPI opens a single fresh UDP socket for the literal
 // signaling address. Neither external interface addresses nor alternate address
 // families are offered to a BDS listener bound to this local address.
 func literalLoopbackNetherNetAPI(ip net.IP) (*webrtc.API, ice.UDPMux, error) {
@@ -108,11 +133,11 @@ func literalLoopbackNetherNetAPI(ip net.IP) (*webrtc.API, ice.UDPMux, error) {
 		ip = v4
 		network, family = "udp4", webrtc.NetworkTypeUDP4
 	}
-	udp, err := net.ListenUDP(network, &net.UDPAddr{IP: ip})
+	udp, err := net.ListenUDP(network, &net.UDPAddr{IP: loopbackBindIP(runtime.GOOS, ip)})
 	if err != nil {
 		return nil, nil, err
 	}
-	mux := webrtc.NewICEUDPMux(nil, udp)
+	mux := webrtc.NewICEUDPMux(nil, loopbackConn{UDPConn: udp, ip: ip})
 	var settings webrtc.SettingEngine
 	settings.SetICEUDPMux(mux)
 	settings.SetIPFilter(func(candidate net.IP) bool { return candidate.Equal(ip) })

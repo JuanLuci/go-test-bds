@@ -157,7 +157,7 @@ export interface InteractWithEntity {
   entityRuntimeID: number;
 }
 
-/** InventoryAction performs inventory action. */
+/** InventoryAction performs inventory action and waits for the server to accept it. */
 export interface InventoryAction {
   source: Slot;
   destination: Slot;

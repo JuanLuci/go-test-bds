@@ -31,12 +31,34 @@ interface RunRequest {
 let running = false;
 
 /**
- * Emits the single CI gate line.
+ * Emits the single CI gate line. The workflow echoes it, so a failed run names
+ * its reasons in the job log without anyone opening the log artifact.
  *
  * @param ok Whether every non-skipped test passed.
+ * @param reasons What failed, printed only when `ok` is false.
  */
-function emitResultLine(ok: boolean): void {
-  console.log(`GOTESTBDS_E2E_RESULT: ${ok ? "PASS" : "FAIL"}`);
+function emitResultLine(ok: boolean, reasons: string[] = []): void {
+  const detail = ok ? "" : ` ${reasons.join(" | ").replace(/\s+/g, " ")}`;
+  console.log(`GOTESTBDS_E2E_RESULT: ${ok ? "PASS" : "FAIL"}${detail}`);
+}
+
+/**
+ * Lists every failure of a run as `name: message`.
+ *
+ * @param result The finished run.
+ * @returns One entry per failed test or suite hook.
+ */
+function failuresOf(result: RunResult): string[] {
+  const failures: string[] = [];
+  for (const suite of result.suites) {
+    if (suite.error) failures.push(`${suite.name}: ${suite.error}`);
+    for (const test of suite.tests) {
+      if (test.status === "failed") {
+        failures.push(`${test.name}: ${test.error ?? "no detail"}`);
+      }
+    }
+  }
+  return failures;
 }
 
 /**
@@ -96,7 +118,7 @@ async function startRun(message: string): Promise<void> {
       `[tests] run ${runId} complete: ${result.totals.passed} passed, ` +
         `${result.totals.failed} failed, ${result.totals.skipped} skipped`,
     );
-    emitResultLine(ok);
+    emitResultLine(ok, failuresOf(result));
   } catch (error) {
     console.error(
       `[tests] run ${runId} aborted: ${

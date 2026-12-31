@@ -8,8 +8,11 @@ import {
   assertEventually,
   assertNearPosition,
   defineSuite,
+  InstructionError,
+  runAction,
   seconds,
   type TestSuite,
+  waitFor,
 } from "../index";
 
 /** Name of the first bot. Must match the Go binary `--name` / GOTESTBDS_BOT_NAME. */
@@ -185,6 +188,96 @@ export const protocolSuite: TestSuite = defineSuite({
           ),
           `bot should see 5 diamonds, saw ${JSON.stringify(synced.items)}`,
         );
+      },
+    },
+    {
+      name: "inventoryAction reports what the server decided",
+      async run(ctx) {
+        const items = ctx.bot.player.getComponent(
+          "minecraft:inventory",
+        )?.container;
+        assertDefined(items, "player should have an inventory");
+        ctx.track(() => items.clearAll());
+
+        const state = await ctx.bot.getState();
+        const pos = {
+          x: Math.floor(state.position.x),
+          y: Math.floor(state.position.y) - 1,
+          z: Math.floor(state.position.z),
+        };
+        const block = ctx.bot.player.dimension.getBlock(pos);
+        assertDefined(block, "server should see the block below the bot");
+        const restore = block.typeId;
+        ctx.track(() => block.setType(restore));
+        block.setType("minecraft:chest");
+        const chest = block.getComponent("minecraft:inventory")?.container;
+        assertDefined(chest, "chest should have a container");
+        ctx.track(() => chest.clearAll());
+        await assertEventually(
+          async () => (await ctx.bot.getBlock(pos)).name.includes("chest"),
+          { timeoutMs: seconds(15), description: "the chest to reach the bot" },
+        );
+
+        // Puts three items in the first slot, on the server and in the bot.
+        const give = async (type: string) => {
+          items.clearAll();
+          items.setItem(0, new ItemStack(type, 3));
+          await ctx.bot.getInventory();
+        };
+        const moveFirstSlot = async (inventory: string, index: number) => {
+          await runAction(ctx.bot.player, "inventoryAction", {
+            action: "move",
+            count: 3,
+            source: { inventory: "inventory", index: 0 },
+            destination: { inventory, index },
+          });
+        };
+
+        await give("minecraft:diamond");
+        await ctx.bot.lookAt(pos);
+        await ctx.bot.interactWithBlock(pos);
+        ctx.track(async () => {
+          await runAction(ctx.bot.player, "closeContainer", {});
+        });
+        // waitFor, not assertEventually: a rejection must keep its message.
+        await waitFor(
+          async () => {
+            try {
+              await moveFirstSlot("container", 4);
+              return true;
+            } catch (error) {
+              // Nothing is sent until the chest is open.
+              if (String(error).includes("unknown inventory")) return false;
+              throw error;
+            }
+          },
+          { timeoutMs: seconds(15), description: "the chest to open" },
+        );
+        // No polling: success means the server has already moved the items.
+        assertEquals(chest.getItem(4)?.amount, 3, "items in the chest");
+        assert(!items.getItem(0), "server emptied the source slot");
+
+        await give("minecraft:emerald");
+        await moveFirstSlot("inventory", 10);
+        assertEquals(items.getItem(10)?.amount, 3, "items in slot 10");
+
+        // The client is not told that a script emptied the slot, so the bot
+        // asks for a stack the server no longer has.
+        await give("minecraft:emerald");
+        items.setItem(0, undefined);
+        let failure: unknown;
+        try {
+          await moveFirstSlot("inventory", 10);
+        } catch (error) {
+          failure = error;
+        }
+        assert(
+          failure instanceof InstructionError &&
+            failure.status === "error" &&
+            /with status [1-9]\d*/.test(failure.message),
+          `a rejected move should report its status, got ${String(failure)}`,
+        );
+        assert(!items.getItem(10), "server should not have moved anything");
       },
     },
     {
