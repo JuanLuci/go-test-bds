@@ -74,6 +74,7 @@ func testCustomBlocksAgainstBDS(t *testing.T, dir string, hashed bool) {
 	}
 	runData(t, ctx, fleet, "BlockBot", "getState", nil, &state)
 
+	t.Logf("server log:\n%s", srv.tail(60))
 	cells := blockCells()
 	for i := range cells {
 		// Above the flat world's surface at -60. The gaps keep neighbours from
@@ -473,7 +474,7 @@ func (s *bds) confirms(t *testing.T, c blockCell) bool {
 	from := len(s.lines)
 	s.mu.Unlock()
 	s.command(t, fmt.Sprintf("testforblock %d %d %d %s", c.pos[0], c.pos[1], c.pos[2], blockSpec(c)))
-	at := fmt.Sprintf(`block at %d, ?%d, ?%d\b`, c.pos[0], c.pos[1], c.pos[2])
+	at := fmt.Sprintf(`block at %d, ?%d, ?%d\b|Syntax error`, c.pos[0], c.pos[1], c.pos[2])
 	return strings.Contains(s.waitFor(at, from, 20*time.Second), "Successfully found")
 }
 

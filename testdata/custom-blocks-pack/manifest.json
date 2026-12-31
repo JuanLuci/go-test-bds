@@ -5,7 +5,7 @@
     "description": "Original blocks covering every way a behavior pack can give a block states",
     "uuid": "3b8d0a52-7c1f-4e0e-9a55-0d6a4f1c7e21",
     "version": [1, 0, 0],
-    "min_engine_version": [1, 26, 34]
+    "min_engine_version": [1, 26, 70]
   },
   "modules": [
     {
