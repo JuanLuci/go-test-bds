@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -107,8 +106,8 @@ func (m *Manager) claim(ctx context.Context, o UpOptions) (*state, error) {
 				World:          filepath.Join(dir, "bds", "worlds", levelName),
 				CreatedAt:      time.Now().UTC().Truncate(time.Second),
 				Ports:          ports,
-				ServerAddress:  "http://" + net.JoinHostPort(serverHost(), strconv.Itoa(ports.Server)),
-				ControlAddress: "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(ports.Control)),
+				ServerAddress:  "http://" + net.JoinHostPort(loopback, strconv.Itoa(ports.Server)),
+				ControlAddress: "http://" + net.JoinHostPort(loopback, strconv.Itoa(ports.Control)),
 				Bot:            o.Bot,
 				Logs: Logs{
 					BDS:        filepath.Join(logs, "bds.log"),
@@ -126,21 +125,6 @@ func (m *Manager) claim(ctx context.Context, o UpOptions) (*state, error) {
 		return writeState(dir, s)
 	})
 	return s, err
-}
-
-// serverHost is the address the bot dials. On Windows the bot cannot join a
-// local BDS through 127.0.0.1 yet (#5), while the machine's own address works.
-func serverHost() string {
-	if runtime.GOOS == "windows" {
-		// Connecting a UDP socket sends nothing; it only selects the route.
-		if conn, err := net.Dial("udp4", "192.0.2.1:9"); err == nil {
-			defer conn.Close()
-			if addr, ok := conn.LocalAddr().(*net.UDPAddr); ok {
-				return addr.IP.String()
-			}
-		}
-	}
-	return "127.0.0.1"
 }
 
 // prepare fills the environment's folder: server, settings and packs.

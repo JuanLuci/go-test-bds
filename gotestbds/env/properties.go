@@ -38,9 +38,16 @@ func ownProperties(ports Ports) []Property {
 	}
 }
 
-// defaultProperties keep a test server small and predictable.
+// loopback is where the bot and its server meet: both run on this machine.
+const loopback = "127.0.0.1"
+
+// defaultProperties keep a test server small, predictable and closed to the
+// rest of the network.
 func defaultProperties() []Property {
 	return []Property{
+		// Joining starts with a call to this address, and with online-mode off
+		// nothing else checks who calls. An empty value opens it to the network.
+		{"server-ip", loopback},
 		{"view-distance", "4"},
 		{"tick-distance", "4"},
 		{"max-threads", "2"},
