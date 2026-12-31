@@ -684,7 +684,10 @@ export const protocolSuite: TestSuite = defineSuite({
         const clicked: string[] = [];
         const sub = world.beforeEvents.playerInteractWithBlock.subscribe(
           (event) => {
-            if (event.player.id === player.id) clicked.push(event.block.typeId);
+            if (event.player.id !== player.id) return;
+            clicked.push(event.block.typeId);
+            // A sign would open its text.
+            event.cancel = true;
           },
         );
         ctx.track(() => {
@@ -700,9 +703,10 @@ export const protocolSuite: TestSuite = defineSuite({
 
         // Measured in the game, with the wall behind the block. Height is where
         // the bot aims in the middle of the block.
-        const lever = BlockPermutation.resolve("minecraft:lever", {
-          lever_direction: "up_north_south",
-        });
+        const standing: Record<string, Record<string, string>> = {
+          "minecraft:lever": { lever_direction: "up_north_south" },
+          "minecraft:torch": { torch_facing_direction: "top" },
+        };
         const cases: [block: string, height: number, hit: string][] = [
           ["minecraft:lever", 0.3, "minecraft:lever"],
           ["minecraft:torch", 0.3, "minecraft:torch"],
@@ -714,10 +718,12 @@ export const protocolSuite: TestSuite = defineSuite({
           ["minecraft:rail", 0.6, "minecraft:stone"],
         ];
         for (const [block, height, hit] of cases) {
-          if (block === lever.type.id)
-            dimension.setBlockPermutation(place, lever);
-          else dimension.setBlockType(place, block);
+          dimension.setBlockPermutation(
+            place,
+            BlockPermutation.resolve(block, standing[block]),
+          );
           await sleep(ticks(15));
+          assertEquals(dimension.getBlock(place)?.typeId, block, "placed");
           await ctx.bot.lookAt({ x: x + 0.5, y: y + height, z: z + 2.5 });
           clicked.length = 0;
           await runAction(player, "interact", {});
