@@ -21,7 +21,8 @@ const (
 )
 
 // startTime returns when pid started, in clock ticks since boot, or an error
-// when it is gone. A zombie counts as gone: it runs nothing and holds nothing.
+// when it is gone. A zombie counts as gone once its last thread has ended: until
+// then the process still holds its files and ports, whatever its state says.
 func startTime(pid int) (uint64, error) {
 	raw, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
 	if err != nil {
@@ -32,7 +33,7 @@ func startTime(pid int) (uint64, error) {
 	if len(fields) < 20 {
 		return 0, errors.New("unexpected /proc stat format")
 	}
-	if fields[0] == "Z" || fields[0] == "X" {
+	if threads := fields[17]; fields[0] == "X" || fields[0] == "Z" && (threads == "0" || threads == "1") {
 		return 0, os.ErrProcessDone
 	}
 	return strconv.ParseUint(fields[19], 10, 64)

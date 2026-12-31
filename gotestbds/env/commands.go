@@ -284,7 +284,9 @@ func (m *Manager) remove(dir string, keep bool) error {
 	if err := errors.Join(errs...); err != nil || keep {
 		return err
 	}
-	return retryBriefly(func() error { return os.RemoveAll(dir) })
+	// Windows can hold on to a program's files for seconds after it ended, for
+	// instance while a virus scanner reads them.
+	return retryFor(10*time.Second, func() error { return os.RemoveAll(dir) })
 }
 
 // call asks the supervisor for something and returns its answer.
