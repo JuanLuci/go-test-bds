@@ -15,6 +15,8 @@ export interface ViewerHandle {
   readonly entityCount: number;
   readonly highlightCount: number;
   readonly tick: number;
+  /** Tick, number and missing columns of the latest world frame. */
+  readonly worldFrame: { tick: number; seq: number; columnsPending: number };
   readonly dimension: number;
   readonly schemaOk: boolean;
   readonly resyncCount: number;
@@ -187,6 +189,9 @@ export function installViewerHandle(
     },
     get tick() {
       return store.getState().tick;
+    },
+    get worldFrame() {
+      return store.getState().worldFrame;
     },
     get dimension() {
       return store.getState().world?.dimension ?? -1;

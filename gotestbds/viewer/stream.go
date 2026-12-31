@@ -40,6 +40,9 @@ type Stream struct {
 	lastTick atomic.Uint64
 	healthAt time.Time
 	lastDim  atomic.Int32
+	// seq counts the world projections. Unlike the bot's tick it never starts
+	// over, so it tells which world a frame shows also after a rejoin.
+	seq atomic.Uint64
 
 	// Hud event cursors — bot goroutine only. Chat/title/particle ride the
 	// event lane so a slow world subscriber cannot lose a line a recording needs.
@@ -132,6 +135,9 @@ type subscriber struct {
 	// sentColumns is what this subscriber has been given on the wire. Touched
 	// from the bot goroutine (Tick planning) and the HTTP writer (next).
 	sentColumns map[[2]int32]struct{}
+	// outdated are the sentColumns that changed since in a way that only the
+	// whole column can carry. They stay here until that reaches the client.
+	outdated map[[2]int32]struct{}
 
 	// wake carries no data; it only tells the writer there is something to send.
 	wake chan struct{}
@@ -208,6 +214,7 @@ func (sub *subscriber) pushWorld(f encodedFrame, keyframe bool) {
 			// Lost an unsent keyframe — paced progress from before it is void.
 			sub.lastResyncReason = resyncReasonSupersededKeyframe
 			clear(sub.sentColumns)
+			clear(sub.outdated)
 		} else {
 			sub.requeueSupersededColumnsLocked(*sub.pending)
 		}
@@ -232,16 +239,16 @@ func (sub *subscriber) releasePendingDeltaLocked() {
 	sub.pending = nil
 }
 
-// requeueSupersededColumnsLocked unclaims columns from a dropped pending delta.
+// requeueSupersededColumnsLocked offers the columns of a dropped delta again.
 // Caller holds sub.mu.
 //
 // @param f The superseded frame whose in-flight columns must be offered again.
 func (sub *subscriber) requeueSupersededColumnsLocked(f encodedFrame) {
 	// columnsDelivered were claimed only via pending; replacing pending drops
-	// that claim. In-place patches lived in sentColumns and need an explicit
-	// unclaim so the next frame re-sends the full column.
+	// that claim. The client did not get the in-place patches either, so those
+	// columns have to go out whole.
 	for _, key := range f.columnsTouched {
-		delete(sub.sentColumns, key)
+		sub.outdated[key] = struct{}{}
 	}
 }
 
@@ -285,12 +292,15 @@ func (sub *subscriber) applyColumnDelivery(f encodedFrame) {
 	}
 	if f.resetSent {
 		clear(sub.sentColumns)
+		clear(sub.outdated)
 	}
 	for _, key := range f.columnsRemoved {
 		delete(sub.sentColumns, key)
+		delete(sub.outdated, key)
 	}
 	for _, key := range f.columnsDelivered {
 		sub.sentColumns[key] = struct{}{}
+		delete(sub.outdated, key)
 	}
 }
 
@@ -330,6 +340,7 @@ func (sub *subscriber) markResync(reason string) {
 	sub.resyncReason = reason
 	sub.lastResyncReason = reason
 	clear(sub.sentColumns)
+	clear(sub.outdated)
 	sub.pending = nil
 }
 
@@ -413,6 +424,7 @@ func (s *Stream) Tick(a *actor.Actor) {
 		return
 	}
 	s.lastEncodeAt = time.Now()
+	s.seq.Add(1)
 
 	cur, err := s.enc.project(a)
 	if err != nil {
@@ -513,6 +525,7 @@ func (s *Stream) frameFor(sub *subscriber, cur *viewState, shared Delta, a *acto
 			Type:           "keyframe",
 			Bot:            s.name,
 			Tick:           cur.tick,
+			Seq:            s.seq.Load(),
 			World:          cur.world,
 			Actor:          cur.actor,
 			Columns:        cols,
@@ -548,11 +561,19 @@ func (s *Stream) frameFor(sub *subscriber, cur *viewState, shared Delta, a *acto
 	}
 	// Light/biome refreshes arrive as encoder ColumnsAdded for columns the
 	// subscriber already holds. Unclaim them so they re-enter the budgeted
-	// catch-up batch instead of appending past ColumnBudget.
+	// catch-up batch instead of appending past ColumnBudget. The encoder says so
+	// only once, so remember the ones that this batch leaves out.
+	sub.mu.Lock()
 	for _, c := range shared.ColumnsAdded {
 		key := [2]int32{c.X, c.Z}
+		if _, ok := claimed[key]; ok {
+			sub.outdated[key] = struct{}{}
+		}
+	}
+	for key := range sub.outdated {
 		delete(claimed, key)
 	}
+	sub.mu.Unlock()
 
 	pendingKeys := pendingColumnKeys(cur, claimed)
 	batch := pendingKeys
@@ -565,6 +586,7 @@ func (s *Stream) frameFor(sub *subscriber, cur *viewState, shared Delta, a *acto
 		Type:            "delta",
 		Bot:             s.name,
 		Tick:            cur.tick,
+		Seq:             s.seq.Load(),
 		ColumnsRemoved:  removed,
 		ColumnsPending:  len(pendingKeys) - len(batch),
 		EntitiesAdded:   shared.EntitiesAdded,
@@ -743,6 +765,7 @@ func (s *Stream) attach() *subscriber {
 		resyncReason:     resyncReasonAttach,
 		lastResyncReason: resyncReasonAttach,
 		sentColumns:      make(map[[2]int32]struct{}),
+		outdated:         make(map[[2]int32]struct{}),
 	}
 	s.mu.Lock()
 	s.subs[sub] = struct{}{}
@@ -798,6 +821,9 @@ func (s *Stream) emitRaw(event string, data []byte) {
 }
 
 // emitCapture encodes and fans a capture request.
+//
+// The projection that may be running now can have started before the caller
+// looked at the world, so the still has to wait for the next one.
 func (s *Stream) emitCapture(id, label string, minTick uint64, timeoutMs int64, noSettle bool) {
 	cf := CaptureFrame{
 		V:         SchemaVersion,
@@ -805,6 +831,7 @@ func (s *Stream) emitCapture(id, label string, minTick uint64, timeoutMs int64, 
 		Bot:       s.name,
 		ID:        id,
 		MinTick:   minTick,
+		MinSeq:    s.seq.Load() + 1,
 		TimeoutMs: timeoutMs,
 		NoSettle:  noSettle,
 		Ext:       "png",

@@ -36,7 +36,7 @@ type encoder struct {
 	lightBudget   int
 
 	blockCache map[uint32]Block
-	// colCache reuses wire columns whose world Revision has not moved. Cleared
+	// colCache reuses wire columns whose version has not moved. Cleared
 	// on dimension change and whenever the actor's section Y leaves the window
 	// the cached encodings were built for.
 	colCache     map[[2]int32]colCacheEntry
@@ -59,8 +59,16 @@ type encoder struct {
 }
 
 type colCacheEntry struct {
-	rev uint64
-	col Column
+	version columnVersion
+	col     Column
+}
+
+// columnVersion says which content of which column an encoding is of. The
+// revision alone does not: it counts from zero again in the column that replaces
+// this one, when the bot rejoins or the server sends the chunk once more.
+type columnVersion struct {
+	column   *gw.Column
+	revision uint64
 }
 
 // lightFillBudget caps light fill/spread operations per snapshot pass. Each
@@ -76,7 +84,7 @@ const lightFillBudget = 8
 type viewState struct {
 	world    World
 	columns  map[[2]int32]Column
-	revs     map[[2]int32]uint64
+	versions map[[2]int32]columnVersion
 	centerX  int32
 	centerZ  int32
 	centerY  int
@@ -169,7 +177,7 @@ func (e *encoder) project(a *actor.Actor) (*viewState, error) {
 	// min/max Y come from any column in radius; fall back to overworld range.
 	worldMeta.MinY, worldMeta.MaxY = -64, 319
 	columns := make(map[[2]int32]Column)
-	revs := make(map[[2]int32]uint64)
+	versions := make(map[[2]int32]columnVersion)
 	seen := make(map[[2]int32]struct{})
 	lightFills := 0
 	for cpos, col := range r {
@@ -188,11 +196,11 @@ func (e *encoder) project(a *actor.Actor) (*viewState, error) {
 		if lightFills < e.lightBudget && w.EnsureColumnLight(cpos) {
 			lightFills++
 		}
-		rev := col.Revision
+		version := columnVersion{col, col.Revision}
 		if !e.skipColCache {
-			if ent, ok := e.colCache[key]; ok && ent.rev == rev {
+			if ent, ok := e.colCache[key]; ok && ent.version == version {
 				columns[key] = ent.col
-				revs[key] = rev
+				versions[key] = version
 				worldMeta.MinY = ent.col.MinY
 				worldMeta.MaxY = ent.col.MaxY
 				continue
@@ -200,10 +208,10 @@ func (e *encoder) project(a *actor.Actor) (*viewState, error) {
 		}
 		enc := e.encodeColumn(w, cpos, col, centerY)
 		if !e.skipColCache {
-			e.colCache[key] = colCacheEntry{rev: rev, col: enc}
+			e.colCache[key] = colCacheEntry{version: version, col: enc}
 		}
 		columns[key] = enc
-		revs[key] = rev
+		versions[key] = version
 		worldMeta.MinY = enc.MinY
 		worldMeta.MaxY = enc.MaxY
 	}
@@ -235,7 +243,7 @@ func (e *encoder) project(a *actor.Actor) (*viewState, error) {
 	return &viewState{
 		world:    worldMeta,
 		columns:  columns,
-		revs:     revs,
+		versions: versions,
 		centerX:  cx,
 		centerZ:  cz,
 		centerY:  centerY,
@@ -289,7 +297,7 @@ func (e *encoder) delta(cur *viewState) Delta {
 		return d
 	}
 
-	// Columns. Same world revision + same vertical window ⇒ identical wire
+	// Columns. Same world version + same vertical window ⇒ identical wire
 	// column (cache hit); skip the section walk. A window move keeps the
 	// world revision but must still diff so sections leaving the window
 	// become air on the client.
@@ -300,7 +308,7 @@ func (e *encoder) delta(cur *viewState) Delta {
 			d.ColumnsAdded = append(d.ColumnsAdded, col)
 			continue
 		}
-		if sameWindow && e.prev.revs[key] == cur.revs[key] {
+		if sameWindow && e.prev.versions[key] == cur.versions[key] {
 			continue
 		}
 		if prev.State != col.State {

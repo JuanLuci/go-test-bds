@@ -353,6 +353,8 @@ export interface KeyframeFrame {
   type: "keyframe";
   bot: string;
   tick: number;
+  /** Number of the world projection; unlike `tick` it survives a rejoin. */
+  seq?: number;
   world: WorldMeta;
   actor: Actor;
   columns: Column[];
@@ -385,6 +387,7 @@ export interface DeltaFrame {
   type: "delta";
   bot: string;
   tick: number;
+  seq?: number;
   world?: WorldMeta;
   blocks?: BlockChange[];
   columnsAdded?: Column[];
@@ -427,6 +430,7 @@ export interface CaptureFrame {
   bot: string;
   id: string;
   minTick: number;
+  minSeq?: number;
   ext: string;
   label?: string;
 }

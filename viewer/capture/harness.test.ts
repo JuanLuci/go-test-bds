@@ -212,3 +212,101 @@ test("capture refuses a frame that regressed behind the requested tick", async (
     /render tick 6 is older than requested 7/,
   );
 });
+
+/** Runs what the harness evaluates in the page against a fake viewer handle. */
+function pageShowing(view: Record<string, unknown>, afterPoll: () => void) {
+  let polls = 0;
+  const run = (fn: (arg: unknown) => unknown, arg: unknown) =>
+    runInNewContext(`(${fn.toString()})(arg)`, {
+      window: { __viewer: view },
+      performance: { now: () => polls * 1000 },
+      arg,
+    });
+  return {
+    async waitForFunction(fn: (arg: unknown) => unknown, arg: unknown) {
+      for (const start = polls; polls < start + 5; afterPoll()) {
+        polls++;
+        if (run(fn, arg)) return;
+      }
+      throw timeout;
+    },
+    async evaluate(fn: (arg: unknown) => unknown, arg: unknown) {
+      return run(fn, arg);
+    },
+    async screenshot() {
+      return Buffer.from(JSON.stringify(view.worldFrame));
+    },
+  } as unknown as Parameters<typeof captureReadyFrame>[0];
+}
+
+function viewOf(worldFrame: {
+  tick: number;
+  seq: number;
+  columnsPending: number;
+}) {
+  return {
+    schemaOk: true,
+    assetsSettled: true,
+    settled: true,
+    pendingModelLoads: 0,
+    // Chat and vitals advance this one before the world gets there.
+    tick: 9000,
+    worldFrame,
+    flush() {},
+    paint() {},
+  };
+}
+
+const still = { ...capture, noSettle: false, minSeq: 4 };
+
+for (const onDemand of [false, true]) {
+  test(`a still waits for every chunk of the world it was asked for, onDemand=${onDemand}`, async () => {
+    // The world from before a rejoin: a higher tick, but an older frame.
+    const view = viewOf({ tick: 5000, seq: 3, columnsPending: 0 });
+    const next = [
+      { tick: 8, seq: 4, columnsPending: 5 },
+      { tick: 10, seq: 5, columnsPending: 1 },
+      { tick: 12, seq: 6, columnsPending: 0 },
+    ];
+    const page = pageShowing(view, () => {
+      view.worldFrame = next.shift() ?? view.worldFrame;
+    });
+    const shot = await captureReadyFrame(
+      page,
+      still,
+      Date.now() + 20_000,
+      { warn: assert.fail },
+      onDemand,
+    );
+    assert.equal(shot.tick, 12);
+    assert.equal(shot.complete, true);
+    assert.equal(JSON.parse(shot.png.toString()).seq, 6);
+  });
+}
+
+test("a still that could not wait for all chunks says so", async () => {
+  const view = viewOf({ tick: 8, seq: 4, columnsPending: 5 });
+  const warnings: string[] = [];
+  const shot = await captureReadyFrame(
+    pageShowing(view, () => {}),
+    still,
+    Date.now() + 20_000,
+    { warn: (message) => warnings.push(message) },
+    true,
+  );
+  assert.equal(shot.complete, false);
+  assert.match(warnings.join(), /still loading/);
+});
+
+test("a still of a bot that does not number its frames goes by the world's tick", async () => {
+  const view = viewOf({ tick: 6, seq: 0, columnsPending: 0 });
+  const shot = await captureReadyFrame(
+    pageShowing(view, () => {
+      view.worldFrame = { ...view.worldFrame, tick: 7 };
+    }),
+    { ...still, minSeq: undefined },
+    Date.now() + 20_000,
+    { warn: assert.fail },
+  );
+  assert.equal(shot.tick, 7);
+});

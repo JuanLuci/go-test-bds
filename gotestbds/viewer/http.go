@@ -186,6 +186,7 @@ func (h *Hub) handleArtifact(w http.ResponseWriter, r *http.Request) {
 		Width:      parseIntHeader(r.Header.Get("X-Artifact-Width")),
 		Height:     parseIntHeader(r.Header.Get("X-Artifact-Height")),
 		DurationMs: int64(parseIntHeader(r.Header.Get("X-Artifact-Duration-Ms"))),
+		Incomplete: r.Header.Get("X-Artifact-Incomplete") != "",
 	}
 	art, err := h.arts.writeArtifact(meta, body)
 	if err != nil {

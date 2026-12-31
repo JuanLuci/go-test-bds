@@ -57,7 +57,7 @@ func (s *Screenshot) Run(ctx context.Context, b *bot.Bot) error {
 	if err != nil {
 		return err
 	}
-	s.result = map[string]any{
+	result := map[string]any{
 		"path":   art.Path,
 		"file":   art.File,
 		"width":  art.Width,
@@ -65,6 +65,10 @@ func (s *Screenshot) Run(ctx context.Context, b *bot.Bot) error {
 		"bytes":  art.Bytes,
 		"tick":   art.Tick,
 	}
+	if art.Incomplete {
+		result["incomplete"] = true
+	}
+	s.result = result
 	return nil
 }
 

@@ -64,6 +64,11 @@ export interface WorldState {
   schemaError: string | null;
   hello: HelloFrame | null;
   tick: number;
+  /**
+   * The latest keyframe or delta. `tick` alone does not tell how old the world
+   * is: chat, marks and vitals overtake the world and advance it too.
+   */
+  worldFrame: { tick: number; seq: number; columnsPending: number };
   bot: string;
   world: WorldMeta | null;
   actor: Actor | null;
@@ -134,6 +139,7 @@ function emptyState(): WorldState {
     schemaError: null,
     hello: null,
     tick: 0,
+    worldFrame: { tick: 0, seq: 0, columnsPending: 0 },
     bot: "",
     world: null,
     actor: null,
@@ -457,6 +463,15 @@ export class Store {
     this.state.bot = frame.bot;
   }
 
+  private noteWorldFrame(frame: KeyframeFrame | DeltaFrame): void {
+    this.state.tick = frame.tick;
+    this.state.worldFrame = {
+      tick: frame.tick,
+      seq: frame.seq ?? 0,
+      columnsPending: frame.columnsPending ?? 0,
+    };
+  }
+
   private applyKeyframe(frame: KeyframeFrame): void {
     // Keyframe carries `v` too — accept it without a prior hello so encoder-only
     // fixtures (and a hello that the client somehow missed) still become ready.
@@ -482,7 +497,7 @@ export class Store {
     this.state.fullReset = true;
 
     this.state.bot = frame.bot;
-    this.state.tick = frame.tick;
+    this.noteWorldFrame(frame);
     this.state.world = frame.world;
     this.state.actor = frame.actor;
     this.state.ui = frame.ui ?? null;
@@ -511,7 +526,7 @@ export class Store {
       return;
     }
 
-    this.state.tick = frame.tick;
+    this.noteWorldFrame(frame);
     this.state.bot = frame.bot;
 
     // Presence of `world` = dimension change: wipe columns + entities first.

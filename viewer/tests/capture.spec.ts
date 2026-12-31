@@ -537,6 +537,28 @@ test("capture harness: --stills outlives runs and records nothing", async () => 
     expect(bot.errors, out).toEqual([]);
     expect(child.exitCode, out).toBeNull();
 
+    // Neither what overtakes the world nor its first frame will do.
+    bot.stream.broadcast({
+      v: 1,
+      type: "capture",
+      bot: "TestBot",
+      id: "cap-chunks",
+      minTick: 1,
+      minSeq: 2,
+      timeoutMs: 20_000,
+      ext: "png",
+      label: "after-a-rejoin",
+    });
+    bot.stream.broadcast(mark("segment", { tick: 9_000 }));
+    bot.stream.broadcast({ ...delta(5), seq: 2, columnsPending: 1 });
+    await new Promise((r) => setTimeout(r, 2_000));
+    const late = () => bot.artifacts.find((a) => a.captureId === "cap-chunks");
+    expect(late(), out).toBeUndefined();
+    bot.stream.broadcast({ ...delta(6), seq: 3 });
+    await waitFor(() => bot.errors.length > 0 || !!late());
+    expect(bot.errors, out).toEqual([]);
+    expect(late()?.tick).toBe(6);
+
     bot.stream.closeAll();
     expect(await exited, out).toBe(0);
     expect(bot.artifacts.some((a) => a.kind === "video")).toBe(false);

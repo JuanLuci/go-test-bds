@@ -212,6 +212,8 @@ export interface ScreenshotResult {
   height: number;
   bytes: number;
   tick: number;
+  /** Chunks or models in view were still loading, so do not trust the picture. */
+  incomplete?: true;
 }
 
 /** Parameters for the `viewerMark` instruction (on-wire `mark` fields). */
