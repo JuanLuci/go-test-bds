@@ -309,9 +309,8 @@ export const protocolSuite: TestSuite = defineSuite({
         ctx.track(() => items.clearAll());
 
         const state = await ctx.bot.getState();
-        // round, not floor: an earlier test leaves the bot at the height of a
-        // chest it stood on, just below the top of the block put back there.
-        // Flooring that picks the block below, where a chest is buried.
+        // round, not floor: the bot may still be at the height of a chest it
+        // stood on, which is lower than the full block put back there.
         const pos = {
           x: Math.floor(state.position.x),
           y: Math.round(state.position.y) - 1,
@@ -319,8 +318,16 @@ export const protocolSuite: TestSuite = defineSuite({
         };
         const block = ctx.bot.player.dimension.getBlock(pos);
         assertDefined(block, "server should see the block below the bot");
-        const restore = block.typeId;
-        ctx.track(() => block.setType(restore));
+        // A chest does not open under a solid block, and an earlier teleport
+        // can leave the bot inside the terrain.
+        for (const above of [block.above(1), block.above(2)]) {
+          assertDefined(above, "server should see the blocks around the bot");
+          const terrain = above.permutation;
+          ctx.track(() => above.setPermutation(terrain));
+          above.setType("minecraft:air");
+        }
+        const ground = block.permutation;
+        ctx.track(() => block.setPermutation(ground));
         block.setType("minecraft:chest");
         const chest = block.getComponent("minecraft:inventory")?.container;
         assertDefined(chest, "chest should have a container");
