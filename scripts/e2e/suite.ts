@@ -490,7 +490,8 @@ export const protocolSuite: TestSuite = defineSuite({
 
         const returned = await ctx.bot.rejoin({
           actionTimeoutMs: seconds(15),
-          leaveTimeoutMs: seconds(30),
+          // A bot that leaves without a word stays online for 20 seconds.
+          leaveTimeoutMs: seconds(10),
           joinTimeoutMs: seconds(45),
         });
         ctx.bots[0] = returned;

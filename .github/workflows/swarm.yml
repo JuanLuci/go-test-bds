@@ -1,0 +1,70 @@
+name: Swarm
+
+# Four agents test an add-on at once on one runner, ten times each. Forty runs
+# hit rare failures that have nothing to do with a change, so this is not part
+# of CI: it runs when the environments change, or by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Runs per agent
+        default: "10"
+  pull_request:
+    paths:
+      - gotestbds/env/**
+      - .github/workflows/swarm.yml
+
+jobs:
+  swarm:
+    name: Four agents
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Bundle e2e fixture pack
+        run: |
+          npm ci
+          npm run build:e2e-pack
+
+      - name: Build bot binary
+        run: go build -o bin/gotestbds ./
+
+      # The result table is on the run's summary page.
+      - name: Four agents against live BDS
+        env:
+          GOTESTBDS_SWARM_RUNS: ${{ inputs.runs }}
+        run: |
+          export GOTESTBDS_LIVE_BINARY="$PWD/bin/gotestbds"
+          export GOTESTBDS_LIVE_PACK="$PWD/testdata/e2e-pack"
+          export GOTESTBDS_LIVE_ADDON="$PWD/testdata/example-pack"
+          export GOTESTBDS_LIVE_LOGS="$PWD/swarm-logs"
+          go test -count=1 -v -timeout 40m -run '^TestLiveSwarm$' ./gotestbds/env
+
+      - name: Nothing is left running
+        if: always()
+        run: |
+          left=$(pgrep -a 'bedrock_server|gotestbds' || true)
+          echo "left: ${left:-nothing}"
+          test -z "$left"
+
+      - name: Upload agent logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: swarm-logs
+          path: swarm-logs
+          if-no-files-found: warn
+          retention-days: 14
