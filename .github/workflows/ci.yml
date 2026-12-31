@@ -478,6 +478,19 @@ jobs:
           export GOTESTBDS_LIVE_LOGS="$root/env-logs/viewers"
           go test -count=1 -v -timeout 10m -run '^TestLiveViewers$' ./gotestbds/env
 
+      # The commands of the guide in AGENTS.md. A test that fails has to fail the run.
+      - name: First test of the guide against live BDS
+        run: |
+          cp -r testdata/first-test ../my-tests
+          bash ../my-tests/run.sh --pack testdata/example-pack --viewer
+          test -n "$(find ../my-tests/pictures -name stored.png)"
+          sed -i 's/"Example add-on"/"Another title"/' ../my-tests/main.ts
+          if bash ../my-tests/run.sh --pack testdata/example-pack > failed.txt; then exit 1; fi
+          grep 'expected "Another title" but got "Example add-on"' failed.txt
+          echo 'sleep(1);' >> ../my-tests/main.ts
+          if bash ../my-tests/run.sh --pack testdata/example-pack > failed.txt; then exit 1; fi
+          grep "Cannot find name 'sleep'" failed.txt
+
       - name: Nothing is left running
         if: always()
         run: |
