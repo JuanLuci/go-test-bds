@@ -92,7 +92,7 @@ func TestMCPTools(t *testing.T) {
 	a.mustFail("no environment named", "run_command", in(object{"command": "list"}))
 	a.mustFail("invalid property", "start_environment", object{"name": name, "properties": object{"motd": "x\nserver-port=1"}})
 	started := decode[env.Info](t, a.must("start_environment", object{"name": name, "properties": object{"motd": "x"}}))
-	if started.Name != name || started.Status != env.StatusRunning || !started.BotRunning {
+	if started.Name != name || started.Status != env.StatusRunning || started.BotStatus != env.BotOnline {
 		t.Fatalf("started: %+v", started)
 	}
 	if list := a.must("list_environments", nil); !strings.Contains(list, `"name":"mcp"`) {

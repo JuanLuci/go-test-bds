@@ -173,10 +173,17 @@ func fakeBot() int {
 		return 1
 	}
 	fmt.Fprintln(conn, args["--name"])
-	http.HandleFunc("GET /bots", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{"bots": []map[string]any{{"name": args["--name"], "online": true}}})
-	})
 	var mu sync.Mutex
+	joining := false // the real one drops a bot from its list while it joins again
+	http.HandleFunc("GET /bots", func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		bots := []map[string]any{}
+		if !joining {
+			bots = append(bots, map[string]any{"name": args["--name"], "online": true})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"bots": bots})
+	})
 	open := map[string]any{} // answers of getForm and getContainer
 	http.HandleFunc("POST /bots/"+args["--name"]+"/instruction", func(w http.ResponseWriter, r *http.Request) {
 		var given map[string]any
@@ -184,7 +191,14 @@ func fakeBot() int {
 		answer := map[string]any{"status": "success", "data": given}
 		mu.Lock()
 		defer mu.Unlock()
+		if joining && given["name"] != "disconnect" {
+			w.WriteHeader(http.StatusNotFound)
+			_ = json.NewEncoder(w).Encode(map[string]any{"status": "error", "message": "unknown bot"})
+			return
+		}
 		switch given["name"] {
+		case "rejoin":
+			joining = true
 		case "getForm", "getContainer":
 			answer["data"] = open[given["name"].(string)]
 		case "interactWithBlock":

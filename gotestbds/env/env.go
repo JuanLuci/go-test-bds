@@ -9,12 +9,14 @@
 package env
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -32,6 +34,18 @@ const (
 	StatusRunning Status = "running"
 	// StatusStopped means nothing is running any more, only the folder is left.
 	StatusStopped Status = "stopped"
+)
+
+// BotStatus tells whether the bot can take instructions.
+type BotStatus string
+
+const (
+	// BotOnline means the bot is in the world.
+	BotOnline BotStatus = "online"
+	// BotConnecting means the bot is joining, for the first time or again.
+	BotConnecting BotStatus = "connecting"
+	// BotLost means the bot is gone and does not come back.
+	BotLost BotStatus = "lost"
 )
 
 // levelName is the world folder name inside every environment.
@@ -76,9 +90,12 @@ type Info struct {
 	ViewerAddress string `json:"viewerAddress,omitempty"`
 	Artifacts     string `json:"artifacts,omitempty"`
 	Bot           string `json:"bot"`
-	BotRunning    bool   `json:"botRunning"`
-	Logs          Logs   `json:"logs"`
-	PIDs          PIDs   `json:"pids"`
+	// BotStatus tells whether the bot takes instructions, BotRunning only
+	// whether its process is there.
+	BotStatus  BotStatus `json:"botStatus"`
+	BotRunning bool      `json:"botRunning"`
+	Logs       Logs      `json:"logs"`
+	PIDs       PIDs      `json:"pids"`
 }
 
 // PIDs are the processes that belong to an environment. Zero means not running.
@@ -234,6 +251,33 @@ func (s *state) live() Info {
 	return info
 }
 
+// botStatus asks the bot itself: its process outlives a connection.
+func (s *state) botStatus(info Info) BotStatus {
+	if !info.BotRunning {
+		if info.Status == StatusStarting {
+			return BotConnecting
+		}
+		return BotLost
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_, raw, err := request(ctx, http.MethodGet, info.ControlAddress+"/bots", os.Getenv("GOTESTBDS_CONTROL_TOKEN"), "")
+	var answer struct {
+		Bots []struct {
+			Name   string `json:"name"`
+			Online bool   `json:"online"`
+		} `json:"bots"`
+	}
+	if err == nil && json.Unmarshal(raw, &answer) == nil {
+		for _, b := range answer.Bots {
+			if b.Name == info.Bot && b.Online {
+				return BotOnline
+			}
+		}
+	}
+	return BotConnecting
+}
+
 // List returns every environment below the root, sorted by name.
 func (m *Manager) List() ([]Info, error) {
 	entries, err := os.ReadDir(m.envsDir())
@@ -252,7 +296,9 @@ func (m *Manager) List() ([]Info, error) {
 		if err != nil {
 			return nil, err
 		}
-		infos = append(infos, s.live())
+		info := s.live()
+		info.BotStatus = s.botStatus(info)
+		infos = append(infos, info)
 	}
 	sort.Slice(infos, func(i, j int) bool { return infos[i].Name < infos[j].Name })
 	return infos, nil

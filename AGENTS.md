@@ -171,9 +171,9 @@ when its issue is closed.
   tool `get_inventory` does not, so check with `hasitem`.
 - **Moving items inside the inventory needs an open container** (#24). A single chest
   is reported with 54 slots, but only 27 exist (#28).
-- **A dead or lost bot does not come back.** After a death (#57), or when every
-  instruction answers `unknown bot` although `botRunning` is `true` (#60), stop the
-  environment and start a new one.
+- **A lost bot does not come back.** `botStatus` in `env list` and
+  `list_environments` is `online`, `connecting` or `lost`. When it is `lost`, stop the
+  environment and start a new one. A bot that dies respawns after three seconds.
 - **`runAction` and the control API ignore parameters they do not know** (#52):
   `position` instead of `pos` means the block at 0, 0, 0. `bot_action` refuses them.
 - **An environment has one bot** (#20), so nothing between two players can be tested.

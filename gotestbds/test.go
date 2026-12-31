@@ -2,8 +2,10 @@ package gotestbds
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"runtime"
 	"strings"
 	"time"
 
@@ -95,10 +97,64 @@ func (t *Test) runSession(ctx context.Context, reconnecting bool) error {
 		defer t.Viewer.Unregister(botName)
 	}
 
+	conn, err := t.join(ctx, reconnecting)
+	if err != nil {
+		return err
+	}
+	if err := t.drive(ctx, conn, sessionOpts{}); err != nil {
+		return err
+	}
+	if t.rejoin {
+		return t.runSession(ctx, true)
+	}
+	return nil
+}
+
+// rejoinLimit is longer than all that a rejoin waits for on its own.
+const rejoinLimit = 3 * time.Minute
+
+// join connects and spawns. A rejoin that gets stuck fails after rejoinLimit:
+// whoever started the bot then sees it end, instead of waiting for it forever.
+func (t *Test) join(ctx context.Context, reconnecting bool) (*minecraft.Conn, error) {
+	if !reconnecting {
+		return t.connect(ctx, false)
+	}
+	conn, err := within(rejoinLimit, func() (*minecraft.Conn, error) { return t.connect(ctx, true) })
+	if errors.Is(err, errStuck) {
+		stacks := make([]byte, 1<<20)
+		t.Logger.Error("rejoin is stuck", "stacks", string(stacks[:runtime.Stack(stacks, true)]))
+	}
+	return conn, err
+}
+
+var errStuck = errors.New("rejoin did not finish in time")
+
+// within returns errStuck when f takes longer than limit. It does not wait for f
+// to end then, so it also gets past code that ignores its context.
+func within[T any](limit time.Duration, f func() (T, error)) (T, error) {
+	type result struct {
+		value T
+		err   error
+	}
+	done := make(chan result, 1)
+	go func() {
+		value, err := f()
+		done <- result{value, err}
+	}()
+	select {
+	case r := <-done:
+		return r.value, r.err
+	case <-time.After(limit):
+		var none T
+		return none, errStuck
+	}
+}
+
+func (t *Test) connect(ctx context.Context, reconnecting bool) (*minecraft.Conn, error) {
 	t.Logger.Info("dialing", "address", t.RemoteAddress)
 	conn, err := t.dial(ctx, reconnecting)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	t.Logger.Debug("connected", "address", t.RemoteAddress)
 
@@ -108,7 +164,7 @@ func (t *Test) runSession(ctx context.Context, reconnecting bool) error {
 	cancel()
 	if err != nil {
 		_ = conn.Close()
-		return err
+		return nil, err
 	}
 	t.Logger.Debug("spawned", "address", t.RemoteAddress)
 
@@ -123,14 +179,7 @@ func (t *Test) runSession(ctx context.Context, reconnecting bool) error {
 		}
 		t.Viewer.WriteRecordingMeta()
 	}
-
-	if err := t.drive(ctx, conn, sessionOpts{}); err != nil {
-		return err
-	}
-	if t.rejoin {
-		return t.runSession(ctx, true)
-	}
-	return nil
+	return conn, nil
 }
 
 // dial gives BDS time to retire the old connection after an intentional rejoin.
