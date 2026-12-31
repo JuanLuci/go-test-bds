@@ -75,7 +75,6 @@ async function give(bot: Bot, items: [type: string, amount: number][]) {
   items.forEach(([type, amount], slot) =>
     inventory.setItem(slot, new ItemStack(type, amount)),
   );
-  await bot.getInventory();
 }
 
 async function use(bot: Bot, block: Block): Promise<void> {

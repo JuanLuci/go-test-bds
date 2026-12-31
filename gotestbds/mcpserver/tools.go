@@ -200,7 +200,7 @@ func (s *server) addTools(out *mcp.Server) {
 			return object{"form": form}, err
 		})
 	add(out, "answer_form", "Answer the open form in one way: button, buttonIndex, values or close.", s.answerForm)
-	add(out, "get_inventory", "The bot's items, and those of the container it has open, or null. This is the bot's copy: BDS does not tell a client when a script changes the player's inventory, so check such a change with run_command.",
+	add(out, "get_inventory", "The bot's items, and those of the container it has open, or null.",
 		func(ctx context.Context, in target) (any, error) {
 			own, err := s.bot(ctx, in, "getInventory", nil)
 			if err != nil {

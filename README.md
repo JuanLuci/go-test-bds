@@ -321,13 +321,8 @@ An observation is only as good as what BDS pushes.
   chunk palette holds hashes, and chunks arrive through sub-chunk requests. The
   bot handles both, plus `UpdateSubChunkBlocks` for edits the server makes
   itself.
-- **Inventory does not.** A Script API write (`Container.setItem`, `addItem`,
-  `swapItems`, `EntityEquippable.setEquipment`) leaves the client's copy stale,
-  and no client action forces a refresh. Only a real inventory transaction,
-  such as `/give` or `/replaceitem`, resyncs the window, and it resyncs all of
-  it. `Bot.getInventory` forces one server-side (a marker item, added and
-  cleared) before reading. Pass `{ sync: false }` to read the stale copy on
-  purpose. That is how you assert what the client has _not_ been told.
+- **Inventory** arrives as well, also when a script changes it with
+  `Container.setItem` and the like.
 
 ## Watch a run
 
