@@ -166,6 +166,9 @@ func (p *loopbackPeer) Abort() error {
 	return errors.Join(p.Conn.Abort(), p.releaseMux())
 }
 
+// muxLinger is how long a peer that ended may still use its socket.
+const muxLinger = time.Second
+
 // ownLoopbackMux closes a failed attempt immediately. A successful peer keeps
 // its mux until the session ends (whether the caller or remote closes it).
 func ownLoopbackMux(conn net.Conn, mux ice.UDPMux, err error) (*loopbackPeer, error) {
@@ -185,6 +188,10 @@ func ownLoopbackMux(conn net.Conn, mux ice.UDPMux, err error) (*loopbackPeer, er
 	release := sync.OnceValue(mux.Close)
 	go func() {
 		<-peer.Context().Done()
+		// The context ends before the peer says goodbye over this socket.
+		// Without that, BDS keeps the player for about 20 seconds and refuses
+		// its return. Close releases the socket itself, right afterwards.
+		time.Sleep(muxLinger)
 		_ = release()
 	}()
 	return &loopbackPeer{Conn: peer, mux: mux, releaseMux: release}, nil

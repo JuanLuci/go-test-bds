@@ -284,7 +284,7 @@ export const exampleSuite: TestSuite = defineSuite({
         await move(ctx.bot, 2, own(0), inBlock(4));
 
         const returned = await ctx.bot.rejoin({
-          leaveTimeoutMs: seconds(30),
+          leaveTimeoutMs: seconds(10),
           joinTimeoutMs: seconds(45),
         });
         ctx.bots[0] = returned;
