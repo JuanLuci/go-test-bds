@@ -12,6 +12,7 @@ import (
 	"github.com/df-mc/dragonfly/server/item"
 	dfworld "github.com/df-mc/dragonfly/server/world"
 	"github.com/df-mc/dragonfly/server/world/chunk"
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/go-gl/mathgl/mgl64"
 	"github.com/sandertv/gophertunnel/minecraft"
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
@@ -48,6 +49,7 @@ func testActor(t testing.TB, name string) *actor.Actor {
 				EntityUniqueID:  1,
 				Dimension:       0,
 				ChunkRadius:     8,
+				PlayerPosition:  mgl32.Vec3{0, entity.EyeOffset, 0},
 			},
 		},
 		Inventory: inventory.NewHandle(36, 0, nil),

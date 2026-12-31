@@ -9,12 +9,15 @@ import {
 import { Bot } from "../../bot";
 import { INSTRUCTION_PREFIX, msToTicks, STATUS_PREFIX } from "../../protocol";
 import {
+  addOnlinePlayer,
   advanceTicks,
+  clearOnlinePlayers,
   createFakePlayer,
   dispatchChatSend,
   driveUntil,
   type FakePlayer,
   resetFakeSystem,
+  system,
   world,
 } from "../fixtures/minecraftServer";
 
@@ -47,6 +50,35 @@ function replyToLatest(
   );
 }
 
+/**
+ * Answers every `getState` a bot is sent, a tick later.
+ *
+ * @param bot The fake bot to answer for.
+ * @param heights Height to report each time; the last one repeats.
+ * @returns The heights reported so far.
+ */
+function reportHeights(bot: FakePlayer, ...heights: number[]): number[] {
+  const reported: number[] = [];
+  const { x, z } = bot.location;
+  bot.sendMessage = (raw) => {
+    const { id, action } = JSON.parse(raw.slice(INSTRUCTION_PREFIX.length)) as {
+      id: string;
+      action: string;
+    };
+    assert.equal(action, "getState");
+    const y = heights[Math.min(reported.length, heights.length - 1)];
+    reported.push(y);
+    const data = { position: { x, y, z } };
+    system.run(() => {
+      dispatchChatSend(
+        bot,
+        STATUS_PREFIX + JSON.stringify({ id, status: "success", data }),
+      );
+    });
+  };
+  return reported;
+}
+
 describe("client", () => {
   let bot: FakePlayer;
 
@@ -58,6 +90,7 @@ describe("client", () => {
   });
 
   afterEach(() => {
+    clearOnlinePlayers();
     cancelAllInstructions("test teardown");
     resetFakeSystem();
   });
@@ -66,6 +99,9 @@ describe("client", () => {
     const original = new Bot(bot as unknown as Player);
     const other = createFakePlayer("Other");
     const returned = createFakePlayer(bot.name, bot.id);
+    returned.location.y = 66;
+    // The height BDS gives a newcomer first, then its eyes, then its feet.
+    const reported = reportHeights(returned, 32769.62, 67.62, 66);
     const { playerLeave, playerSpawn } = world.afterEvents;
     const result = original.rejoin();
     replyToLatest(bot, "success");
@@ -75,10 +111,27 @@ describe("client", () => {
     playerSpawn.dispatch({ player: other, initialSpawn: true });
     playerSpawn.dispatch({ player: bot, initialSpawn: false });
     playerSpawn.dispatch({ player: returned, initialSpawn: true });
-    const fresh = await driveUntil(result, 30);
+    const fresh = await driveUntil(result, 60);
     assert.equal(fresh.player, returned);
+    assert.deepEqual(reported, [32769.62, 67.62, 66]);
     assert.equal(playerSpawn.size, 0);
     assert.equal(playerLeave.size, 0);
+  });
+
+  it("joins only once the bot and the server agree on its position", async () => {
+    addOnlinePlayer(bot);
+    bot.location.y = 66;
+    const reported = reportHeights(bot, 32769.62, 66);
+    const joined = await driveUntil(Bot.waitForJoin(bot.name), 30);
+    assert.equal(joined.player, bot);
+    assert.deepEqual(reported, [32769.62, 66]);
+  });
+
+  it("says so when a bot that joined never gets its position right", async () => {
+    addOnlinePlayer(bot);
+    reportHeights(bot, 32769.62);
+    const result = Bot.waitForJoin(bot.name, { timeoutMs: 1000 });
+    await assert.rejects(driveUntil(result, 60), /where the server has it/);
   });
 
   it("rejects a respawn or another client's join and cleans up on timeout", async () => {

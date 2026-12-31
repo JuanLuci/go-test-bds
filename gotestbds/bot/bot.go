@@ -339,6 +339,7 @@ func (b *Bot) registerHandlers() {
 		packet.IDItemStackResponse:           &ItemStackResponseHandler{},
 		packet.IDMobEffect:                   &MobEffectHandler{},
 		packet.IDUpdateAttributes:            &UpdateAttributesHandler{},
+		packet.IDRespawn:                     &RespawnHandler{},
 		packet.IDCorrectPlayerMovePrediction: &CorrectPlayerMovePredictionHandler{},
 		packet.IDRemoveActor:                 &RemoveActorHandler{},
 		packet.IDActorEvent:                  &ActorEventHandler{},

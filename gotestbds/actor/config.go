@@ -3,6 +3,7 @@ package actor
 import (
 	"github.com/df-mc/dragonfly/server/block/cube"
 	dfworld "github.com/df-mc/dragonfly/server/world"
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/google/uuid"
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
@@ -34,11 +35,15 @@ func (c Config) New() (actor *Actor) {
 		gameType = gameData.WorldGameMode
 	}
 
+	// StartGame gives the eyes, not the feet, like every position the server
+	// sends a player about itself. AddPlayer, which this borrows, gives the feet.
+	spawn := gameData.PlayerPosition.Sub(mgl32.Vec3{0, entity.EyeOffset})
+
 	pl := entity.CreateFromPacket(&packet.AddPlayer{
 		UUID:            uuid.MustParse(identity.Identity),
 		Username:        identity.DisplayName,
 		EntityRuntimeID: gameData.EntityRuntimeID,
-		Position:        gameData.PlayerPosition,
+		Position:        spawn,
 		GameType:        gameType,
 		AbilityData:     protocol.AbilityData{EntityUniqueID: gameData.EntityUniqueID},
 	})
@@ -57,7 +62,7 @@ func (c Config) New() (actor *Actor) {
 		chunkRadius:   int(gameData.ChunkRadius),
 		// Until the first NetworkChunkPublisherUpdate, unload against spawn —
 		// leaving this at {0,0,0} would prune a spawn far from the origin.
-		loadingCenter: cube.PosFromVec3(mcmath.Vec32To64(gameData.PlayerPosition)),
+		loadingCenter: cube.PosFromVec3(mcmath.Vec32To64(spawn)),
 	}
 
 	data.movementBitset = protocol.NewInputFlags(packet.InputFlagCount)

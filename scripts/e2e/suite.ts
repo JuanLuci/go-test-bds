@@ -1,4 +1,9 @@
-import { type Container, ItemStack, world } from "@minecraft/server";
+import {
+  type Container,
+  ItemStack,
+  type Vector3,
+  world,
+} from "@minecraft/server";
 import { ActionFormData, MessageFormData } from "@minecraft/server-ui";
 import {
   assert,
@@ -8,7 +13,9 @@ import {
   assertEventually,
   assertNearPosition,
   assertThrows,
+  Bot,
   type BotItemStack,
+  type BotState,
   defineSuite,
   InstructionError,
   runAction,
@@ -36,6 +43,18 @@ function botSlots(items: BotItemStack[]): string {
     .map(({ slot, count, name }) => `${slot}: ${count} ${name}`)
     .join(", ");
 }
+
+/**
+ * Where the server had the bot at each spawn, and the bot's first answer.
+ *
+ * Asked at the spawn itself: {@link Bot.waitForJoin} and {@link Bot.rejoin} only
+ * return once the two agree, and the server soon corrects a wrong height.
+ */
+const spawns: { server: Vector3; bot: Promise<BotState> }[] = [];
+world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
+  if (!initialSpawn || player.name !== BOT_NAME) return;
+  spawns.push({ server: player.location, bot: new Bot(player).getState() });
+});
 
 /**
  * Protocol smoke suite exercised by the CI fixture pack against a live BDS.
@@ -485,6 +504,17 @@ export const protocolSuite: TestSuite = defineSuite({
         const kept = player.getComponent("minecraft:inventory")?.container;
         assertEquals(kept?.getItem(5)?.amount, 3, "items in slot 5");
         kept?.setItem(5, undefined);
+      },
+    },
+    {
+      name: "the bot knows where it is as soon as it joins",
+      async run() {
+        // The first join, as a player the server had never seen, and the rejoin.
+        assert(spawns.length >= 2, "both joins should be recorded");
+        for (const { server, bot } of spawns) {
+          const { position } = await bot;
+          assertNearPosition(position, server, 1, "first position");
+        }
       },
     },
   ],
