@@ -1,0 +1,35 @@
+# Temporary: runs one packed add-on test on a real server. Not for dev.
+name: Remote run
+on:
+  push:
+    branches: [claude/project-thread-7cwg7j]
+    paths: [job/**]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/gotestbds
+          key: bds-1.26.71.1
+      - run: npm ci >/dev/null 2>&1
+      - run: go build -o bin/gotestbds .
+      - name: Run
+        run: |
+          mkdir -p "$RUNNER_TEMP/w" && tar -xJf job/job.txz -C "$RUNNER_TEMP/w"
+          bash job/drive.sh "$RUNNER_TEMP/w" > "$RUNNER_TEMP/drive.log" 2>&1 || true
+          cp "$RUNNER_TEMP/drive.log" "$RUNNER_TEMP/w/out/drive.log" 2>/dev/null || true
+          tar -cJf "$RUNNER_TEMP/out.txz" -C "$RUNNER_TEMP/w/out" .
+          echo "@@BEGIN"; base64 -w 160 "$RUNNER_TEMP/out.txz"; echo "@@END"
