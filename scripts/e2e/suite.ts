@@ -12,6 +12,7 @@ import {
   runAction,
   seconds,
   type TestSuite,
+  waitFor,
 } from "../index";
 
 /** Name of the first bot. Must match the Go binary `--name` / GOTESTBDS_BOT_NAME. */
@@ -192,37 +193,81 @@ export const protocolSuite: TestSuite = defineSuite({
     {
       name: "inventoryAction reports what the server decided",
       async run(ctx) {
-        const inventory = ctx.bot.player.getComponent("minecraft:inventory");
-        assertDefined(inventory, "player should have an inventory");
-        const container = inventory.container;
-        assertDefined(container, "inventory should have a container");
-        ctx.track(() => container.clearAll());
+        const items = ctx.bot.player.getComponent(
+          "minecraft:inventory",
+        )?.container;
+        assertDefined(items, "player should have an inventory");
+        ctx.track(() => items.clearAll());
 
-        const moveFirstSlot = () =>
-          runAction(ctx.bot.player, "inventoryAction", {
+        const state = await ctx.bot.getState();
+        const pos = {
+          x: Math.floor(state.position.x),
+          y: Math.floor(state.position.y) - 1,
+          z: Math.floor(state.position.z),
+        };
+        const block = ctx.bot.player.dimension.getBlock(pos);
+        assertDefined(block, "server should see the block below the bot");
+        const restore = block.typeId;
+        ctx.track(() => block.setType(restore));
+        block.setType("minecraft:chest");
+        const chest = block.getComponent("minecraft:inventory")?.container;
+        assertDefined(chest, "chest should have a container");
+        ctx.track(() => chest.clearAll());
+        await assertEventually(
+          async () => (await ctx.bot.getBlock(pos)).name.includes("chest"),
+          { timeoutMs: seconds(15), description: "the chest to reach the bot" },
+        );
+
+        // Puts three items in the first slot, on the server and in the bot.
+        const give = async (type: string) => {
+          items.clearAll();
+          items.setItem(0, new ItemStack(type, 3));
+          await ctx.bot.getInventory();
+        };
+        const moveFirstSlot = async (inventory: string, index: number) => {
+          await runAction(ctx.bot.player, "inventoryAction", {
             action: "move",
             count: 3,
             source: { inventory: "inventory", index: 0 },
-            destination: { inventory: "inventory", index: 10 },
+            destination: { inventory, index },
           });
+        };
 
-        container.clearAll();
-        container.setItem(0, new ItemStack("minecraft:diamond", 3));
-        await ctx.bot.getInventory();
-        await moveFirstSlot();
-        // No polling: success means the server has already moved the item.
-        assertEquals(container.getItem(10)?.amount, 3, "server moved the item");
-        assert(!container.getItem(0), "server emptied the source slot");
+        await give("minecraft:diamond");
+        await ctx.bot.lookAt(pos);
+        await ctx.bot.interactWithBlock(pos);
+        ctx.track(async () => {
+          await runAction(ctx.bot.player, "closeContainer", {});
+        });
+        // waitFor, not assertEventually: a rejection must keep its message.
+        await waitFor(
+          async () => {
+            try {
+              await moveFirstSlot("container", 4);
+              return true;
+            } catch (error) {
+              // Nothing is sent until the chest is open.
+              if (String(error).includes("unknown inventory")) return false;
+              throw error;
+            }
+          },
+          { timeoutMs: seconds(15), description: "the chest to open" },
+        );
+        // No polling: success means the server has already moved the items.
+        assertEquals(chest.getItem(4)?.amount, 3, "items in the chest");
+        assert(!items.getItem(0), "server emptied the source slot");
+
+        await give("minecraft:emerald");
+        await moveFirstSlot("inventory", 10);
+        assertEquals(items.getItem(10)?.amount, 3, "items in slot 10");
 
         // The client is not told that a script emptied the slot, so the bot
         // asks for a stack the server no longer has.
-        container.clearAll();
-        container.setItem(0, new ItemStack("minecraft:emerald", 3));
-        await ctx.bot.getInventory();
-        container.setItem(0, undefined);
+        await give("minecraft:emerald");
+        items.setItem(0, undefined);
         let failure: unknown;
         try {
-          await moveFirstSlot();
+          await moveFirstSlot("inventory", 10);
         } catch (error) {
           failure = error;
         }
@@ -232,7 +277,7 @@ export const protocolSuite: TestSuite = defineSuite({
             /with status [1-9]\d*/.test(failure.message),
           `a rejected move should report its status, got ${String(failure)}`,
         );
-        assert(!container.getItem(10), "server should not have moved anything");
+        assert(!items.getItem(10), "server should not have moved anything");
       },
     },
     {
