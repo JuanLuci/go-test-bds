@@ -251,6 +251,7 @@ func (a *Actor) StartBreakingBlock(pos cube.Pos) (time.Duration, error) {
 	a.breakingBlock = true
 	a.breakingTick = 0
 	a.breakingPos = pos
+	a.breaking = bl
 	a.customMining = custom
 	if custom != nil {
 		return custom.duration, nil

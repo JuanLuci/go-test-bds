@@ -531,42 +531,65 @@ func chunkLoadedAt(wr *world.World, pos mgl64.Vec3) bool {
 	return ok && c.State == world.ColumnComplete
 }
 
-// blockActions ...
+// blockActions returns what to tell the server about the block that is being
+// broken on this tick.
 func (a *Actor) blockActions() []protocol.PlayerBlockAction {
+	var actions []protocol.PlayerBlockAction
+	if a.brokenPos != nil {
+		actions = append(actions, protocol.PlayerBlockAction{
+			Action:   protocol.PlayerActionAbortBreak,
+			BlockPos: posToProtocol(*a.brokenPos),
+		})
+		a.brokenPos = nil
+	}
 	if !a.breakingBlock {
-		return nil
+		return actions
 	}
 	if a.customMining != nil {
-		return a.customBlockActions()
+		return append(actions, a.customBlockActions()...)
 	}
 
 	action := protocol.PlayerBlockAction{
-		Action:   protocol.PlayerActionStartBreak,
-		BlockPos: protocol.BlockPos{int32(a.breakingPos[0]), int32(a.breakingPos[1]), int32(a.breakingPos[2])},
+		Action:   protocol.PlayerActionContinueDestroyBlock,
+		BlockPos: posToProtocol(a.breakingPos),
 	}
-
-	if a.breakingTick == 0 {
-		action.Action = protocol.PlayerActionCrackBreak
-	}
-	a.breakingTick++
-
-	if int(a.BreakTime(a.breakingPos)/(time.Millisecond*50)) <= a.breakingTick {
-		ctx := event.C(a)
-		if a.Handler().HandleBlockBreak(ctx, a.breakingPos, a.world.Block(a.breakingPos)); ctx.Cancelled() {
-			goto continueBreaking
-		}
-
-		action.Action = protocol.PlayerActionStopBreak
-		a.world.SetBlock(a.breakingPos, block.Air{})
-		a.finishBreaking()
-	}
-
-continueBreaking:
 	if a.abortBreaking {
 		a.finishBreaking()
 		action.Action = protocol.PlayerActionAbortBreak
+		return append(actions, action)
 	}
-	return []protocol.PlayerBlockAction{action}
+
+	bl, loaded := a.world.BlockAt(a.breakingPos)
+	if _, there := bl.(block.Breakable); !there && a.breakingTick > 0 {
+		if loaded {
+			// The server was faster, as with a tool whose speed only it knows.
+			a.Handler().HandleBlockBreak(event.C(a), a.breakingPos, a.breaking)
+		} else {
+			a.Handler().HandleAbortBreaking(event.C(a), a.breakingPos)
+		}
+		a.finishBreaking()
+		action.Action = protocol.PlayerActionAbortBreak
+		return append(actions, action)
+	}
+
+	a.breakingTick++
+	if a.breakingTick == 1 {
+		action.Action = protocol.PlayerActionStartBreak
+		return append(actions, action)
+	}
+	if int(a.BreakTime(a.breakingPos)/(time.Millisecond*50)) <= a.breakingTick {
+		ctx := event.C(a)
+		if a.Handler().HandleBlockBreak(ctx, a.breakingPos, bl); !ctx.Cancelled() {
+			action.Action = protocol.PlayerActionStopBreak
+			a.world.SetBlock(a.breakingPos, block.Air{})
+			// The server goes on mining at this place, and breaks what appears
+			// there next, until the player lets go of the button.
+			pos := a.breakingPos
+			a.brokenPos = &pos
+			a.finishBreaking()
+		}
+	}
+	return append(actions, action)
 }
 
 // finishBreaking ...
@@ -574,6 +597,7 @@ func (a *Actor) finishBreaking() {
 	a.breakingTick = 0
 	a.breakingBlock = false
 	a.abortBreaking = false
+	a.breaking = nil
 	a.customMining = nil
 }
 
