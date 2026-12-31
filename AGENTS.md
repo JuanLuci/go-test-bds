@@ -226,6 +226,11 @@ when its issue is closed.
   also lists its own data-driven blocks there (`minecraft:snow_bricks`), which
   must not count twice. After a Bedrock update, run the "Custom blocks (BDS)"
   workflow and copy the capture it prints into `testdata/custom-blocks-capture`.
+- Item network IDs are the server's own numbering, so an ID means another item in
+  dragonfly's table. `internal.ItemNames` turns the list from the join sequence into
+  names, and every inventory and entity decodes its items with it. An item that only
+  the server knows becomes an `AddonItem`: it has a name, but is no tool, food or
+  block.
 - A sub-chunk request answered `SubChunkResultSuccessAllAir` carries **no
   payload**, so a decode loop that skips every non-`Success` entry never retires
   it, the column's pending count never reaches zero, and every column with sky

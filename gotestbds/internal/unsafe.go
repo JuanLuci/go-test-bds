@@ -1,26 +1,44 @@
 package internal
 
 import (
-	"github.com/df-mc/dragonfly/server/block"
 	"github.com/df-mc/dragonfly/server/item"
 	"github.com/df-mc/dragonfly/server/world"
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
 )
 
-// StackToItem converts stack from network.
-func StackToItem(it protocol.ItemStack) item.Stack {
-	t, ok := world.ItemByRuntimeID(it.NetworkID, int16(it.MetadataValue))
-	if !ok {
-		t = block.Air{}
+// ItemNames maps the network IDs of items to their names, as the server numbered
+// them. The numbers are its own: with an add-on loaded, and in another version,
+// they mean other items than in the table that dragonfly brings along.
+type ItemNames map[int32]string
+
+// NewItemNames reads the list of items that the server sends in the join sequence.
+func NewItemNames(items []protocol.ItemEntry) ItemNames {
+	names := make(ItemNames, len(items))
+	for _, entry := range items {
+		names[int32(entry.RuntimeID)] = entry.Name
 	}
-	if it.BlockRuntimeID > 0 {
-		// The ID is a hash unless block-network-ids-are-hashes is off, and then it
-		// is no index into this table. The item found by its own ID stands then.
-		if b, found := world.BlockByRuntimeID(uint32(it.BlockRuntimeID)); found {
-			if i, isItem := b.(world.Item); isItem {
-				t = i
-			}
-		}
+	return names
+}
+
+// AddonItem stands in for an item that only the server knows. It has a name, and
+// nothing that a tool, a food or a block would have.
+type AddonItem struct{ name string }
+
+// EncodeItem returns the item's identifier.
+func (i AddonItem) EncodeItem() (name string, meta int16) { return i.name, 0 }
+
+// StackToItem converts stack from network.
+//
+// Only the item's own ID counts. The block ID of a block item is a hash or an
+// index into the server's palette, which an add-on's blocks shift.
+func (names ItemNames) StackToItem(it protocol.ItemStack) item.Stack {
+	name, known := names[it.NetworkID]
+	if !known {
+		return item.Stack{}
+	}
+	t, ok := world.ItemByName(name, int16(it.MetadataValue))
+	if !ok {
+		t = AddonItem{name}
 	}
 	//noinspection SpellCheckingInspection
 	if nbter, ok := t.(world.NBTer); ok && len(it.NBTData) != 0 {

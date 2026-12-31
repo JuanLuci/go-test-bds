@@ -6,7 +6,6 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/actor"
-	"github.com/smell-of-curry/go-test-bds/gotestbds/internal"
 )
 
 // MobEquipmentHandler ...
@@ -31,9 +30,9 @@ func (*MobEquipmentHandler) Handle(p packet.Packet, b *Bot, a *actor.Actor) erro
 	main, off := ent.HeldItems()
 	switch equipment.WindowID {
 	case protocol.WindowIDOffHand:
-		return ent.SetHeldItems(main, internal.StackToItem(equipment.NewItem.Stack))
+		return ent.SetHeldItems(main, a.ItemNames().StackToItem(equipment.NewItem.Stack))
 	case protocol.WindowIDInventory:
-		return ent.SetHeldItems(internal.StackToItem(equipment.NewItem.Stack), off)
+		return ent.SetHeldItems(a.ItemNames().StackToItem(equipment.NewItem.Stack), off)
 	}
 	return nil
 }

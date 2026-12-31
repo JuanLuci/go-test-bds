@@ -10,7 +10,15 @@ import (
 )
 
 // CreateFromPacket creates an entity from AddPlayer or AddItemActor or AddActor.
-func CreateFromPacket(p packet.Packet) world.Entity {
+//
+// @param names How the server numbers the items that the entity has or is.
+func CreateFromPacket(p packet.Packet, names internal.ItemNames) world.Entity {
+	ent := createFromPacket(p, names)
+	ent.Armour().Inventory().WithItemNames(names)
+	return ent
+}
+
+func createFromPacket(p packet.Packet, names internal.ItemNames) world.Entity {
 	switch pk := p.(type) {
 	case *packet.AddPlayer:
 		// AddPlayer carries the unique ID inside AbilityData, not a top-level
@@ -24,7 +32,7 @@ func CreateFromPacket(p packet.Packet) world.Entity {
 	case *packet.AddItemActor:
 		return &Item{
 			Ent:  NewEnt(mcmath.Vec32To64(pk.Position), pk.EntityMetadata, pk.EntityRuntimeID, pk.EntityUniqueID, ""),
-			item: internal.StackToItem(pk.Item.Stack),
+			item: names.StackToItem(pk.Item.Stack),
 		}
 	case *packet.AddActor:
 		return NewEnt(mcmath.Vec32To64(pk.Position), pk.EntityMetadata, pk.EntityRuntimeID, pk.EntityUniqueID, pk.EntityType)

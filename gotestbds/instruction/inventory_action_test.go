@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/df-mc/dragonfly/server/item"
-	"github.com/df-mc/dragonfly/server/world"
 	"github.com/sandertv/gophertunnel/minecraft"
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
 	"github.com/sandertv/gophertunnel/minecraft/protocol/login"
@@ -33,7 +31,10 @@ func (c *stackServerConn) IdentityData() login.IdentityData {
 	return login.IdentityData{Identity: "00000000-0000-0000-0000-000000000002", DisplayName: "test"}
 }
 func (c *stackServerConn) GameData() minecraft.GameData {
-	return minecraft.GameData{EntityRuntimeID: 1, EntityUniqueID: 1, ChunkRadius: 4}
+	return minecraft.GameData{
+		EntityRuntimeID: 1, EntityUniqueID: 1, ChunkRadius: 4,
+		Items: []protocol.ItemEntry{{Name: "minecraft:diamond", RuntimeID: diamondID}},
+	}
 }
 func (c *stackServerConn) WritePacket(pk packet.Packet) error {
 	request, ok := pk.(*packet.ItemStackRequest)
@@ -61,6 +62,9 @@ func (c *stackServerConn) Close() error {
 	return nil
 }
 
+// diamondID is the number of diamonds on this server.
+const diamondID = 31000
+
 // respond answers a request the way BDS does.
 func (c *stackServerConn) respond(id int32, status uint8, containers ...protocol.StackResponseContainerInfo) {
 	c.inbound <- &packet.ItemStackResponse{Responses: []protocol.ItemStackResponse{{Status: status, RequestID: id, ContainerInfo: containers}}}
@@ -87,13 +91,9 @@ func newStackBot(t *testing.T) (*bot.Bot, *stackServerConn) {
 		closed:   make(chan struct{}),
 	}
 	b := bot.NewBot(conn, slog.New(slog.DiscardHandler))
-	id, _, ok := world.ItemRuntimeID(item.Diamond{})
-	if !ok {
-		t.Fatal("diamond has no runtime ID")
-	}
 	b.HandlePacket(&packet.InventorySlot{WindowID: protocol.WindowIDInventory, NewItem: protocol.ItemInstance{
 		StackNetworkID: 7,
-		Stack:          protocol.ItemStack{ItemType: protocol.ItemType{NetworkID: id}, Count: 5},
+		Stack:          protocol.ItemStack{ItemType: protocol.ItemType{NetworkID: diamondID}, Count: 5},
 	}})
 	go b.StartTickLoop()
 	t.Cleanup(func() { _ = b.Close() })
