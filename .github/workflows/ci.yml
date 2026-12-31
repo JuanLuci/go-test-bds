@@ -453,6 +453,14 @@ jobs:
           export GOTESTBDS_LIVE_LOGS="$root/env-logs"
           go test -count=1 -v -timeout 15m -run '^TestLiveFourEnvironments$' ./gotestbds/env
 
+      - name: MCP tools against live BDS
+        run: |
+          root=$PWD
+          if [ "$RUNNER_OS" = Windows ]; then root=$(cygpath -m "$PWD"); fi
+          export GOTESTBDS_LIVE_BINARY="$root/bin/gotestbds$(go env GOEXE)"
+          export GOTESTBDS_LIVE_EXAMPLE_PACK="$root/testdata/example-pack"
+          go test -count=1 -v -timeout 6m -run '^TestLiveMCP$' ./gotestbds/env
+
       - name: Nothing is left running
         if: always()
         run: |

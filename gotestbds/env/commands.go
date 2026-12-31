@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"os"
@@ -266,7 +265,7 @@ func (m *Manager) remove(dir string, keep bool) error {
 	if s.Supervisor.alive() {
 		// The supervisor shuts the server down cleanly. It gives the bot 10
 		// and the server 30 seconds before it resorts to killing them.
-		if s.call(context.Background(), "/stop", "") == nil {
+		if _, err := s.call(context.Background(), "/stop", ""); err == nil {
 			s.Supervisor.waitGone(50 * time.Second)
 		}
 	}
@@ -288,43 +287,16 @@ func (m *Manager) remove(dir string, keep bool) error {
 	return retryBriefly(func() error { return os.RemoveAll(dir) })
 }
 
-// Exec types one line into the server's console. The answer appears in the BDS
-// log, which is the only place the server writes it to.
-func (m *Manager) Exec(ctx context.Context, name, command string) error {
-	if err := errors.Join(checkName(name), checkCommand(command)); err != nil {
-		return err
-	}
-	s, err := readState(m.envDir(name))
-	if errors.Is(err, errNoState) {
-		return fmt.Errorf("no environment named %q", name)
-	}
-	if err != nil {
-		return err
-	}
-	if !s.Supervisor.alive() {
-		return fmt.Errorf("environment %q is not running", name)
-	}
-	return s.call(ctx, "/command", command)
-}
-
-func (s *state) call(ctx context.Context, path, body string) error {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+// call asks the supervisor for something and returns its answer.
+func (s *state) call(ctx context.Context, path, body string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, answerTimeout+5*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.ConsoleAddress+path, strings.NewReader(body))
+	status, answer, err := post(ctx, s.ConsoleAddress+path, s.ConsoleToken, body)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	req.Header.Set("Authorization", s.ConsoleToken)
-	// A proxy from the environment has no business with a loopback address.
-	client := http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
-	res, err := client.Do(req)
-	if err != nil {
-		return err
+	if status != http.StatusOK {
+		return nil, errors.New(strings.TrimSpace(string(answer)))
 	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		message, _ := io.ReadAll(io.LimitReader(res.Body, 1<<12))
-		return errors.New(strings.TrimSpace(string(message)))
-	}
-	return nil
+	return answer, nil
 }

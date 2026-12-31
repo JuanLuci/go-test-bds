@@ -225,8 +225,9 @@ bin/gotestbds env down --name agent-1
 ```
 
 `up` prints JSON with the ports, the log paths and `controlAddress`, the base URL
-of the instruction API described above. `exec` types one line into the server
-console; the answer appears in `logs.bds`. `down` stops only what that
+of the instruction API described above. `exec` runs one server command and prints
+the lines it produced, plus a `cursor`: the byte in `logs.bds` where they end, and
+where to look for what a script prints later. `down` stops only what that
 environment started and deletes its folder, or keeps the world and logs with
 `--keep`.
 
@@ -241,6 +242,27 @@ environment started and deletes its folder, or keeps the world and logs with
 
 Works on Linux and Windows. The server only takes joins from this machine, because
 it runs without checking accounts. `--property server-ip=` opens it to your network.
+
+### Let an agent run the test
+
+`gotestbds mcp` gives an agent such as Claude Code the same environments and bot as
+[MCP](https://modelcontextprotocol.io) tools:
+
+```bash
+claude mcp add gotestbds -- /path/to/bin/gotestbds mcp
+```
+
+With them it can start an environment with your packs, run server commands, look at,
+place and use blocks, answer forms, move items, and read the server log with its
+script errors. `bot_action` reaches every other bot instruction.
+
+- It speaks over stdin and stdout only, and no tool runs a shell command. Tools can
+  read packs from any folder that your user can read.
+- Environments outlive the connection, so an agent has to stop what it started.
+  `gotestbds env list` shows what is left.
+- `--root`, `--bds-version` and `--bds-dir` work as they do for `env up`, but only
+  for whoever sets up the server, not for the agent.
+- `screenshot` needs a viewer, which an environment cannot start yet.
 
 ### What you can ask the bot to do
 
