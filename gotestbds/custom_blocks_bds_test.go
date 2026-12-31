@@ -84,15 +84,29 @@ func testCustomBlocksAgainstBDS(t *testing.T, dir string, hashed bool) {
 			int(state.Position.Z) + 2*(i/8%8) - 8,
 		}
 	}
+	// Corners and connections only leave their defaults next to a neighbour.
+	joined := joinedCells(cube.Pos{int(state.Position.X) - 8, -40, int(state.Position.Z)})
+	cells = append(cells, joined...)
+
 	for _, c := range cells {
-		p, spec := c.pos, blockSpec(c)
-		srv.command(t, fmt.Sprintf("setblock %d %d %d %s", p[0], p[1], p[2], spec))
-		srv.command(t, fmt.Sprintf("testforblock %d %d %d %s", p[0], p[1], p[2], spec))
+		srv.command(t, fmt.Sprintf("setblock %d %d %d %s", c.pos[0], c.pos[1], c.pos[2], blockSpec(c)))
 	}
-	for _, c := range cells {
-		at := fmt.Sprintf(`block at %d, ?%d, ?%d\b`, c.pos[0], c.pos[1], c.pos[2])
-		if line := srv.waitFor(at, 20*time.Second); !strings.Contains(line, "Successfully found") {
-			t.Fatalf("server did not confirm %s at %v: %q\n%s", blockSpec(c), c.pos, line, srv.tail(6))
+	for i := range cells {
+		c := &cells[i]
+		candidates := []map[string]any{c.States}
+		if i >= len(cells)-len(joined) {
+			candidates = permutations(jointStates[c.Name])
+		}
+		c.States = nil
+		for _, states := range candidates {
+			c.States = states
+			if srv.confirms(t, *c) {
+				break
+			}
+			c.States = nil
+		}
+		if c.States == nil {
+			t.Fatalf("server confirms none of %v for %s\n%s", candidates, c.Name, srv.tail(6))
 		}
 	}
 
@@ -144,19 +158,7 @@ func blockCells() []blockCell {
 	}
 	var cells []blockCell
 	add := func(name string, states map[string][]any) {
-		combos := []map[string]any{{}}
-		for _, key := range slices.Sorted(maps.Keys(states)) {
-			var next []map[string]any
-			for _, combo := range combos {
-				for _, value := range states[key] {
-					c := maps.Clone(combo)
-					c[key] = value
-					next = append(next, c)
-				}
-			}
-			combos = next
-		}
-		for _, combo := range combos {
+		for _, combo := range permutations(states) {
 			cells = append(cells, blockCell{Name: name, States: combo})
 		}
 	}
@@ -166,13 +168,10 @@ func blockCells() []blockCell {
 	add(ns+"facing", map[string][]any{"minecraft:facing_direction": faces})
 	add(ns+"rotation", map[string][]any{"minecraft:sixteen_way_rotation": ints(16)})
 	add(ns+"placement", map[string][]any{"minecraft:block_face": faces, "minecraft:vertical_half": half})
-	add(ns+"corner", map[string][]any{
-		"minecraft:cardinal_direction": cardinal,
-		"minecraft:corner":             {"none", "inner_left", "inner_right", "outer_left", "outer_right"},
-	})
+	add(ns+"corner", map[string][]any{"minecraft:cardinal_direction": cardinal, "minecraft:corner": {"none"}})
 	add(ns+"connection", map[string][]any{
-		"minecraft:connection_north": bools, "minecraft:connection_south": bools,
-		"minecraft:connection_west": bools, "minecraft:connection_east": bools,
+		"minecraft:connection_north": {false}, "minecraft:connection_south": {false},
+		"minecraft:connection_west": {false}, "minecraft:connection_east": {false},
 	})
 	add(ns+"multi", map[string][]any{"minecraft:multi_block_part": ints(3)})
 	add(ns+"mixed", map[string][]any{
@@ -183,6 +182,60 @@ func blockCells() []blockCell {
 	}
 	add("minecraft:hay_block", map[string][]any{"pillar_axis": {"x", "y", "z"}, "deprecated": {0}})
 	return cells
+}
+
+// jointStates are the blocks whose states the server derives from neighbours.
+var jointStates = map[string]map[string][]any{
+	"gtb_fixture:corner": {
+		"minecraft:cardinal_direction": {"south", "west", "north", "east"},
+		"minecraft:corner":             {"none", "inner_left", "inner_right", "outer_left", "outer_right"},
+	},
+	"gtb_fixture:connection": {
+		"minecraft:connection_north": {false, true}, "minecraft:connection_south": {false, true},
+		"minecraft:connection_west": {false, true}, "minecraft:connection_east": {false, true},
+	},
+}
+
+// joinedCells lays out a cross of connecting blocks and four stair-like
+// corners. The states written here are only what is asked for: the server
+// decides the final ones.
+func joinedCells(at cube.Pos) []blockCell {
+	const corner, connection = "gtb_fixture:corner", "gtb_fixture:connection"
+	var cells []blockCell
+	for _, d := range []cube.Pos{{0, 0, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}} {
+		cells = append(cells, blockCell{Name: connection, States: map[string]any{}, pos: at.Add(d)})
+	}
+	for i := range 4 {
+		p := at.Add(cube.Pos{4 + 4*i, 0, 0})
+		side, turned := 1, "west"
+		if i&1 != 0 {
+			side = -1
+		}
+		if i&2 != 0 {
+			turned = "east"
+		}
+		cells = append(cells,
+			blockCell{Name: corner, States: map[string]any{"minecraft:cardinal_direction": turned}, pos: p.Add(cube.Pos{0, 0, side})},
+			blockCell{Name: corner, States: map[string]any{"minecraft:cardinal_direction": "south"}, pos: p})
+	}
+	return cells
+}
+
+// permutations lists every combination of the states passed.
+func permutations(states map[string][]any) []map[string]any {
+	combos := []map[string]any{{}}
+	for _, key := range slices.Sorted(maps.Keys(states)) {
+		var next []map[string]any
+		for _, combo := range combos {
+			for _, value := range states[key] {
+				c := maps.Clone(combo)
+				c[key] = value
+				next = append(next, c)
+			}
+		}
+		combos = next
+	}
+	return combos
 }
 
 // blockSpec writes a cell the way Bedrock commands expect it.
@@ -385,10 +438,31 @@ func startBDS(t *testing.T, src string, hashed bool) *bds {
 		_ = cmd.Wait()
 		timer.Stop()
 	})
-	if srv.waitFor(`Server started`, 2*time.Minute) == "" {
+	if srv.waitFor(`Server started`, 0, 2*time.Minute) == "" {
 		t.Fatalf("server did not start\n%s", srv.tail(80))
 	}
-	return srv
+	// Signaling starts listening slightly later than that line is printed.
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		conn, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", srv.port))
+		if err == nil {
+			_ = conn.Close()
+			return srv
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("server is not listening: %v\n%s", err, srv.tail(80))
+		}
+	}
+}
+
+// confirms asks the server whether exactly this block is at the cell.
+func (s *bds) confirms(t *testing.T, c blockCell) bool {
+	t.Helper()
+	s.mu.Lock()
+	from := len(s.lines)
+	s.mu.Unlock()
+	s.command(t, fmt.Sprintf("testforblock %d %d %d %s", c.pos[0], c.pos[1], c.pos[2], blockSpec(c)))
+	at := fmt.Sprintf(`block at %d, ?%d, ?%d\b`, c.pos[0], c.pos[1], c.pos[2])
+	return strings.Contains(s.waitFor(at, from, 20*time.Second), "Successfully found")
 }
 
 func (s *bds) command(t *testing.T, line string) {
@@ -398,15 +472,16 @@ func (s *bds) command(t *testing.T, line string) {
 	}
 }
 
-// waitFor returns the first line of output matching pattern, or "" on timeout.
-func (s *bds) waitFor(pattern string, timeout time.Duration) string {
+// waitFor returns the first line matching pattern, skipping the first from
+// lines of output, or "" on timeout.
+func (s *bds) waitFor(pattern string, from int, timeout time.Duration) string {
 	re := regexp.MustCompile(pattern)
-	for deadline := time.Now().Add(timeout); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+	for deadline := time.Now().Add(timeout); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		s.mu.Lock()
-		i := slices.IndexFunc(s.lines, re.MatchString)
+		i := slices.IndexFunc(s.lines[from:], re.MatchString)
 		line := ""
 		if i >= 0 {
-			line = s.lines[i]
+			line = s.lines[from+i]
 		}
 		s.mu.Unlock()
 		if line != "" {
@@ -487,10 +562,10 @@ func writeProperties(t *testing.T, path string, set map[string]string) {
 
 func freePort(t *testing.T) int {
 	t.Helper()
-	conn, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	conn, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	return conn.LocalAddr().(*net.UDPAddr).Port
+	return conn.Addr().(*net.TCPAddr).Port
 }
