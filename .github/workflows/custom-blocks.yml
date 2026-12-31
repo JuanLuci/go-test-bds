@@ -1,0 +1,59 @@
+name: Custom blocks (BDS)
+
+# Places a pack of custom blocks on a real server, with block network IDs sent
+# both as hashes and as palette indexes, and checks what the bot reports.
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    paths:
+      - "gotestbds/**"
+      - "testdata/custom-blocks-pack/**"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/custom-blocks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  bds:
+    name: Custom blocks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Same lookup and pinned fallback as the E2E job in ci.yml.
+      - name: Download Linux BDS
+        env:
+          BDS_LINKS_API: https://net-secondary.web.minecraft-services.net/api/v1.0/download/links
+          BDS_FALLBACK_URL: https://www.minecraft.net/bedrockdedicatedserver/bin-linux/bedrock-server-1.26.70.3.zip
+          BDS_UA: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36
+        run: |
+          set -euo pipefail
+          URL=$(curl -fsSL -A "$BDS_UA" "$BDS_LINKS_API" \
+            | jq -r '.result.links[] | select(.downloadType == "serverBedrockLinux") | .downloadUrl' || true)
+          curl -fL -A "$BDS_UA" "${URL:-$BDS_FALLBACK_URL}" -o /tmp/bds.zip
+          mkdir -p bds capture
+          unzip -q /tmp/bds.zip -d bds
+          chmod +x bds/bedrock_server
+
+      - name: Test custom blocks against BDS
+        env:
+          GOTESTBDS_BDS_DIR: ${{ github.workspace }}/bds
+          GOTESTBDS_BDS_CAPTURE: ${{ github.workspace }}/capture
+        run: go test ./gotestbds -run TestCustomBlocksAgainstBDS -count=1 -v -timeout 15m
+
+      # The source of testdata/custom-blocks-capture; copy it from here after a
+      # Bedrock update.
+      - name: Show what the server sent
+        if: always()
+        run: tail -n +1 capture/*.json || true
