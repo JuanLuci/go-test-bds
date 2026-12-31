@@ -239,8 +239,8 @@ environment started and deletes its folder, or keeps the world and logs with
   pinned; `--bds-version latest` or `--bds-dir <folder>` picks another.
 - Everything lives below `--root`, `GOTESTBDS_ENV_ROOT` or your user cache.
 
-Works on Linux and Windows. On Windows the bot dials the machine's own network
-address, because joining a local BDS through `127.0.0.1` does not work there yet.
+Works on Linux and Windows. The server only takes joins from this machine, because
+it runs without checking accounts. `--property server-ip=` opens it to your network.
 
 ### What you can ask the bot to do
 

@@ -3,10 +3,12 @@ package env
 import (
 	"encoding/json"
 	"errors"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -77,6 +79,7 @@ func TestLiveFourEnvironments(t *testing.T) {
 	}
 	t.Logf("four environments up after %s, download included", time.Since(started).Round(time.Second))
 	requireSeparate(t, infos)
+	requireLocal(t, infos)
 
 	var listed []Info
 	mustCLI(&listed, "list")
@@ -157,6 +160,29 @@ func keepLogs(t *testing.T, infos []Info) {
 		if target := os.Getenv("GOTESTBDS_LIVE_LOGS"); target != "" {
 			if err := copyTree(os.DirFS(filepath.Dir(info.Logs.BDS)), ".", filepath.Join(target, info.Name), nil); err != nil {
 				t.Log(err)
+			}
+		}
+	}
+}
+
+// requireLocal checks that no server can be joined from another machine: the
+// port that starts a join must be closed on every address but the loopback.
+func requireLocal(t *testing.T, infos []Info) {
+	t.Helper()
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, addr := range addrs {
+		ip, ok := addr.(*net.IPNet)
+		if !ok || ip.IP.IsLoopback() || ip.IP.To4() == nil {
+			continue
+		}
+		for _, info := range infos {
+			target := net.JoinHostPort(ip.IP.String(), strconv.Itoa(info.Ports.Server))
+			if conn, err := net.DialTimeout("tcp4", target, 2*time.Second); err == nil {
+				_ = conn.Close()
+				t.Errorf("%s: reachable from the network at %s", info.Name, target)
 			}
 		}
 	}
