@@ -106,11 +106,6 @@ func testCustomBlocksAgainstBDS(t *testing.T, dir string, hashed bool) {
 			}
 			c.States = nil
 		}
-		if c.States == nil && c.Name == "gtb_fixture:multi" {
-			t.Logf("multi %v\n%s", c.pos, srv.tail(4))
-			c.States = map[string]any{}
-			continue
-		}
 		if c.States == nil {
 			t.Fatalf("server confirms none of %v for %s\n%s", candidates, c.Name, srv.tail(6))
 		}
@@ -174,6 +169,29 @@ func blockCells() []blockCell {
 	add(ns+"facing", map[string][]any{"minecraft:facing_direction": faces})
 	add(ns+"rotation", map[string][]any{"minecraft:sixteen_way_rotation": ints(16)})
 	add(ns+"placement", map[string][]any{"minecraft:block_face": faces, "minecraft:vertical_half": half})
+	// Blocks that combine traits have too many permutations to place them all.
+	// Moving one state at a time off its default still shows its weight in the
+	// palette, and the last cell moves every state at once.
+	sample := func(name string, states map[string][]any) {
+		first, last := map[string]any{}, map[string]any{}
+		for key, values := range states {
+			first[key], last[key] = values[0], values[len(values)-1]
+		}
+		cells = append(cells, blockCell{Name: name, States: first}, blockCell{Name: name, States: last})
+		for _, key := range slices.Sorted(maps.Keys(states)) {
+			moved := maps.Clone(first)
+			moved[key] = states[key][1]
+			cells = append(cells, blockCell{Name: name, States: moved})
+		}
+	}
+	sample(ns+"directions", map[string][]any{
+		"minecraft:block_face": faces, "minecraft:vertical_half": half,
+		"minecraft:cardinal_direction": cardinal, "minecraft:facing_direction": faces,
+		"minecraft:sixteen_way_rotation": ints(16),
+	})
+	sample(ns+"shared", map[string][]any{
+		ns + "kind": {"red", "green", "blue"}, ns + "level": ints(6), ns + "alpha": ints(2), ns + "open": bools,
+	})
 	add(ns+"corner", map[string][]any{"minecraft:cardinal_direction": cardinal, "minecraft:corner": {"none"}})
 	add(ns+"connection", map[string][]any{
 		"minecraft:connection_north": {false}, "minecraft:connection_south": {false},
@@ -182,7 +200,7 @@ func blockCells() []blockCell {
 	add(ns+"mixed", map[string][]any{
 		ns + "lit": bools, "minecraft:cardinal_direction": cardinal, "minecraft:vertical_half": half,
 	})
-	for _, name := range []string{"stone", "gold_block", "diamond_block", "glass", "bedrock", "obsidian", "bookshelf"} {
+	for _, name := range []string{"stone", "gold_block", "diamond_block", "glass", "bedrock", "obsidian", "bookshelf", "snow_bricks"} {
 		add("minecraft:"+name, nil)
 	}
 	add("minecraft:hay_block", map[string][]any{"pillar_axis": {"x", "y", "z"}, "deprecated": {0}})
@@ -196,6 +214,19 @@ var jointStates = map[string]map[string][]any{
 		"minecraft:corner":             {"none", "inner_left", "inner_right", "outer_left", "outer_right"},
 	},
 	"gtb_fixture:multi": {"minecraft:multi_block_part": {0, 1, 2}},
+	"gtb_fixture:multi_turned": {
+		"minecraft:multi_block_part": {0, 1}, "minecraft:cardinal_direction": {"south", "west", "north", "east"},
+	},
+	"gtb_fixture:joints": {
+		"minecraft:cardinal_direction": {"south", "west"}, "minecraft:corner": {"none"}, "minecraft:vertical_half": {"bottom", "top"},
+		"minecraft:connection_north": {false, true}, "minecraft:connection_south": {false, true},
+		"minecraft:connection_west": {false, true}, "minecraft:connection_east": {false, true},
+	},
+	"gtb_fixture:links": {
+		"minecraft:facing_direction": {"down", "up"}, "minecraft:sixteen_way_rotation": {0, 1}, "minecraft:block_face": {"down", "up"},
+		"minecraft:connection_north": {false, true}, "minecraft:connection_south": {false, true},
+		"minecraft:connection_west": {false, true}, "minecraft:connection_east": {false, true},
+	},
 	"gtb_fixture:connection": {
 		"minecraft:connection_north": {false, true}, "minecraft:connection_south": {false, true},
 		"minecraft:connection_west": {false, true}, "minecraft:connection_east": {false, true},
@@ -212,11 +243,28 @@ func joinedCells(at cube.Pos) []blockCell {
 		cells = append(cells, blockCell{Name: connection, States: map[string]any{}, pos: at.Add(d)})
 	}
 	for i := range 3 {
-		up := at.Add(cube.Pos{0, i, 6})
-		cells = append(cells, blockCell{Name: "gtb_fixture:multi", States: map[string]any{"minecraft:multi_block_part": i}, pos: up})
+		cells = append(cells, blockCell{Name: "gtb_fixture:multi", States: map[string]any{"minecraft:multi_block_part": i}, pos: at.Add(cube.Pos{0, i, 6})})
 	}
-	for range 3 {
-		cells = append(cells, blockCell{Name: "gtb_fixture:multi", States: map[string]any{"minecraft:multi_block_part": 0}, pos: at.Add(cube.Pos{4, 0, 6})})
+	for i := range 2 {
+		cells = append(cells, blockCell{Name: "gtb_fixture:multi_turned", States: map[string]any{
+			"minecraft:multi_block_part": i, "minecraft:cardinal_direction": "west",
+		}, pos: at.Add(cube.Pos{3, i, 6})})
+	}
+	for i, states := range []map[string]any{
+		{}, {"minecraft:cardinal_direction": "west"}, {"minecraft:vertical_half": "top"},
+	} {
+		p := at.Add(cube.Pos{5 * i, 4, 0})
+		cells = append(cells,
+			blockCell{Name: "gtb_fixture:joints", States: states, pos: p},
+			blockCell{Name: "gtb_fixture:joints", States: states, pos: p.Add(cube.Pos{1, 0, 0})})
+	}
+	for i, states := range []map[string]any{
+		{}, {"minecraft:facing_direction": "up"}, {"minecraft:sixteen_way_rotation": 1}, {"minecraft:block_face": "up"},
+	} {
+		p := at.Add(cube.Pos{4 * i, 4, 5})
+		cells = append(cells,
+			blockCell{Name: "gtb_fixture:links", States: states, pos: p},
+			blockCell{Name: "gtb_fixture:links", States: states, pos: p.Add(cube.Pos{0, 0, 1})})
 	}
 	for i := range 4 {
 		p := at.Add(cube.Pos{4 + 4*i, 0, 0})
