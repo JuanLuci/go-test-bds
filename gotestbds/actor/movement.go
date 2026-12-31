@@ -45,6 +45,8 @@ type movementData struct {
 	repathCooldown int
 	// jumped is set from Jump until the tick that leaves the ground.
 	jumped bool
+	// respawning is set from Respawn until the server has answered it.
+	respawning bool
 	// fruitlessRepaths counts consecutive re-paths that made no progress.
 	fruitlessRepaths int
 	// emptyPathWaits counts ticks spent retrying while the start column is
