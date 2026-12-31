@@ -203,13 +203,15 @@ jobs:
           set_prop tick-distance 4
           set_prop max-threads 2
           set_prop level-name e2e
+          # Still a new world every run, but one that a failure can be repeated in.
+          set_prop level-seed "${GITHUB_RUN_ID}${GITHUB_RUN_ATTEMPT}"
           set_prop gamemode creative
           set_prop difficulty peaceful
           set_prop default-player-permission-level member
           set_prop content-log-file-enabled true
           set_prop content-log-console-output-enabled true
           set_prop script-debugger-enabled false
-          grep -E '^(online-mode|allow-list|server-port|level-name|view-distance)=' "$PROP"
+          grep -E '^(online-mode|allow-list|server-port|level-name|level-seed|view-distance)=' "$PROP"
 
       - name: Run e2e against live BDS
         run: |

@@ -59,11 +59,14 @@ export const protocolSuite: TestSuite = defineSuite({
       name: "server teleport moves the player as Script API sees it",
       async run(ctx) {
         const before = ctx.bot.player.location;
-        const dest = {
-          x: Math.floor(before.x) + 8.5,
-          y: before.y,
-          z: Math.floor(before.z) + 8.5,
-        };
+        const x = Math.floor(before.x) + 8;
+        const z = Math.floor(before.z) + 8;
+        // On the surface: every run has a new world, and keeping the height
+        // buries the bot where the ground rises. A chest that a later test puts
+        // at its feet is then under solid ground, and the server won't open it.
+        const ground = ctx.bot.player.dimension.getTopmostBlock({ x, z });
+        assertDefined(ground, "server should have ground at the destination");
+        const dest = { x: x + 0.5, y: ground.location.y + 1, z: z + 0.5 };
         ctx.bot.player.teleport(dest);
         await assertEventually(
           () => {
@@ -251,7 +254,11 @@ export const protocolSuite: TestSuite = defineSuite({
               throw error;
             }
           },
-          { timeoutMs: seconds(15), description: "the chest to open" },
+          {
+            timeoutMs: seconds(15),
+            // A solid block on top keeps a chest shut.
+            description: `the chest below ${block.above()?.typeId} to open`,
+          },
         );
         // No polling: success means the server has already moved the items.
         assertEquals(chest.getItem(4)?.amount, 3, "items in the chest");
