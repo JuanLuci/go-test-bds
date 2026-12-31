@@ -51,6 +51,10 @@ type movementData struct {
 	repathCooldown int
 	// jumped is set from Jump until the tick that leaves the ground.
 	jumped bool
+	// jumpButton is set while this tick holds the jump button, on the ground or not.
+	jumpButton bool
+	// sentJumpButton and sentSneakButton are what the server was last told.
+	sentJumpButton, sentSneakButton bool
 	// respawning is set from Respawn until the server has answered it.
 	respawning bool
 	// fruitlessRepaths counts consecutive re-paths that made no progress.
@@ -89,6 +93,9 @@ type movementData struct {
 	holdInput       movement.Input
 	holdTicks       int
 	holdDone        chan struct{}
+	// letGoSneak is set from the last tick that holds the sneak button until that
+	// tick has been sent.
+	letGoSneak bool
 	// rideMove is the local stick vector while holding input on a vehicle.
 	// Player physics must not walk the rider; the server moves the vehicle
 	// from this vector plus the directional input flags.
@@ -254,6 +261,7 @@ func (a *Actor) Jump() {
 		return
 	}
 
+	a.jumpButton = true
 	// TODO take into account sprinting.
 	if !a.OnGround() {
 		return
@@ -289,10 +297,34 @@ func (a *Actor) fillMovementBitset() {
 	if a.Sprinting() {
 		a.movementBitset.Set(packet.InputFlagSprinting)
 	}
+	if a.sentJumpButton {
+		a.movementBitset.Set(packet.InputFlagJumpCurrentRaw)
+	}
+	if a.sentSneakButton {
+		a.movementBitset.Set(packet.InputFlagSneakCurrentRaw)
+	}
 	// A custom mining action may wait for server confirmation without sending
 	// another block action. Set the flag only when this packet has actions.
 	a.movementBitset.Unset(packet.InputFlagPerformBlockActions)
 	a.movementBitset.Unset(packet.InputFlagPerformItemInteraction)
+}
+
+// tickButtons tells the server about the buttons themselves. Without this the player
+// still jumps and sneaks, but no script hears of a button (playerButtonInput).
+//
+// It is for Tick alone. The input that is sent between two ticks, after a teleport,
+// has nothing held, and would let go of a button for a moment.
+func (a *Actor) tickButtons() {
+	press := func(down bool, sent *bool, pressed, released int) {
+		if down && !*sent {
+			a.movementBitset.Set(pressed)
+		} else if !down && *sent {
+			a.movementBitset.Set(released)
+		}
+		*sent = down
+	}
+	press(a.jumpButton, &a.sentJumpButton, packet.InputFlagJumpPressedRaw, packet.InputFlagJumpReleasedRaw)
+	press(a.Sneaking(), &a.sentSneakButton, packet.InputFlagSneakPressedRaw, packet.InputFlagSneakReleasedRaw)
 }
 
 // SendMovement sends movement to the server.
@@ -418,6 +450,7 @@ func (a *Actor) finishHold() {
 		return
 	}
 	ch := a.holdDone
+	a.letGoSneak = a.holdInput.Sneak
 	a.holdDone = nil
 	a.holdTicks = 0
 	select {
@@ -703,7 +736,12 @@ func (a *Actor) fillInput(input movement.Input) {
 // clearMovement resets movement.
 func (a *Actor) clearMovement() {
 	a.moving = false
+	a.jumpButton = false
 	a.delta = mgl64.Vec3{}
 	a.rideMoveSet = false
 	a.movementBitset = protocol.NewInputFlags(packet.InputFlagCount)
+	if a.letGoSneak {
+		a.letGoSneak = false
+		a.StopSneaking()
+	}
 }
