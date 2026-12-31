@@ -125,6 +125,26 @@ func TestMovesKeepObservationsCurrent(t *testing.T) {
 	assertObserved(t, b, `[{"slot":0,"name":"unknown:9001","count":2},{"slot":10,"name":"unknown:9001","count":1}]`, `[{"slot":1,"name":"unknown:9001","count":2}]`)
 }
 
+// TestMoveOntoSameItem merges two stacks. BDS rejects the request with status 50
+// when it does not name the stack that is already in the destination.
+func TestMoveOntoSameItem(t *testing.T) {
+	b, conn := newStackBot(t)
+	b.HandlePacket(&packet.InventorySlot{WindowID: protocol.WindowIDInventory, NewItem: itemOf(customItem, 7, 5)})
+	b.HandlePacket(&packet.InventorySlot{WindowID: protocol.WindowIDInventory, Slot: 1, NewItem: itemOf(customItem, 8, 4)})
+
+	request, result := move(t, b, conn, 2, Slot{Inventory: Inventory}, Slot{Inventory: Inventory, Index: 1})
+	if got := request.Actions[0].(*protocol.PlaceStackRequestAction).Destination.StackNetworkID; got != 8 {
+		t.Fatalf("the move names destination stack %d, want 8", got)
+	}
+	conn.respond(request.RequestID, protocol.ItemStackResponseStatusOK)
+	if err := waitResult(t, result); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := observe(t, b, &GetInventory{}), `{"heldSlot":0,"items":[{"slot":0,"name":"unknown:9001","count":3},{"slot":1,"name":"unknown:9001","count":6}]}`; got != want {
+		t.Fatalf("getInventory = %s\nwant %s", got, want)
+	}
+}
+
 // TestRejectionKeepsNewerServerSlot covers a slot the server rewrote while a
 // move out of it was still waiting for its answer.
 func TestRejectionKeepsNewerServerSlot(t *testing.T) {

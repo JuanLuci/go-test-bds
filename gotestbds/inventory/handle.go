@@ -243,7 +243,6 @@ func (source *Handle) Move(sourceSlot, destinationSlot, count int, destination *
 	action.Count = byte(count)
 	action.Source = source.slotInfo(sourceSlot)
 	action.Destination = destination.slotInfo(destinationSlot)
-	action.Destination.StackNetworkID = 0
 
 	// The server only accepts a move onto an occupied slot when the stacks merge.
 	_ = setItem(destinationSlot, resize(it, int(target.Stack.Count)+count), destination)
