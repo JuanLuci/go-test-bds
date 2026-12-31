@@ -113,12 +113,20 @@ func (h *TestingHandler) runAction(data string) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	status, message, payload := Dispatch(ctx, h.pull, h.b, env.Action, env.Parameters)
-	if status != StatusSuccess {
-		h.logger.Error("instruction failed", "action", env.Action, "status", status, "message", message)
-	} else {
-		h.logger.Debug("instruction completed successfully, broadcasting success")
-	}
+	h.logOutcome(env.Action, status, message)
 	broadcastStatus(env.Id, status, message, payload, h.b)
+}
+
+func (h *TestingHandler) logOutcome(action, status, message string) {
+	switch {
+	case status == StatusSuccess:
+		h.logger.Debug("instruction completed successfully, broadcasting success")
+	case message == viewer.ErrNoSubscriber.Error():
+		// A suite asks for pictures whether or not anyone can take them.
+		h.logger.Info("no picture taken: this bot has no viewer", "action", action)
+	default:
+		h.logger.Error("instruction failed", "action", action, "status", status, "message", message)
+	}
 }
 
 // instructionTimeout resolves the effective timeout for an action.

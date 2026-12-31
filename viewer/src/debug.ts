@@ -64,6 +64,10 @@ export interface ViewerHandle {
    */
   kick: () => void;
   /**
+   * Draw the current state now. The only thing that draws with `paint=demand`.
+   */
+  paint: () => void;
+  /**
    * Raycast a viewport pixel into the world meshes (diagnostic/test helper).
    *
    * @param sx - CSS pixel X from the canvas left edge.
@@ -148,6 +152,7 @@ declare global {
  * @param getJsonUiReady - True once JSON UI packs loaded and HUD mounted.
  * @param getPaintGeneration - Monotonic paint-loop counter for stall detection.
  * @param kick - Resync SSE + nudge paint (harness watchdog).
+ * @param paint - Draw one frame now.
  */
 export function installViewerHandle(
   store: Store,
@@ -161,6 +166,7 @@ export function installViewerHandle(
   getJsonUiReady: () => boolean = () => false,
   getPaintGeneration: () => number = () => 0,
   kick: () => void = () => undefined,
+  paint: () => void = () => undefined,
 ): void {
   window.__viewerInternals = { store, scene, camera, THREE };
   window.__viewer = {
@@ -241,6 +247,7 @@ export function installViewerHandle(
       store.clearDirty();
     },
     kick,
+    paint,
     probe: (sx: number, sy: number) => {
       const canvas = scene.renderer.domElement;
       const ndc = new THREE.Vector2(

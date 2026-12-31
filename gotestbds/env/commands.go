@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,7 +29,13 @@ type UpOptions struct {
 	BDSDir string
 	// Bot is the bot's display name.
 	Bot string
-	// Timeout covers the two server boots and the bot's join, not the download.
+	// Viewer also starts a viewer, so that the bot can take screenshots.
+	Viewer bool
+	// ViewerDir is the built viewer/ folder of this repository. Empty means
+	// DefaultViewerDir.
+	ViewerDir string
+	// Timeout covers the two server boots, the bot's join and the viewer's
+	// start, not the downloads.
 	Timeout time.Duration
 }
 
@@ -44,10 +51,17 @@ func (m *Manager) Up(ctx context.Context, o UpOptions) (info Info, err error) {
 	if o.Bot == "" {
 		return Info{}, errors.New("the bot needs a name")
 	}
+	var setup *viewerSetup
+	if o.Viewer {
+		if setup, err = findViewer(o.ViewerDir); err != nil {
+			return Info{}, err
+		}
+	}
 	s, err := m.claim(ctx, o)
 	if err != nil {
 		return Info{}, err
 	}
+	s.Viewer = setup
 	dir := s.Info.Dir
 	defer func() {
 		if err != nil {
@@ -84,8 +98,9 @@ func (m *Manager) claim(ctx context.Context, o UpOptions) (*state, error) {
 			reserved[other.Ports.Server] = true
 			reserved[other.Ports.ServerV6] = true
 			reserved[other.Ports.Control] = true
+			reserved[other.Ports.Viewer] = true
 		}
-		ports, err := pickPorts(reserved)
+		ports, err := pickPorts(reserved, o.Viewer)
 		if err != nil {
 			return err
 		}
@@ -116,6 +131,11 @@ func (m *Manager) claim(ctx context.Context, o UpOptions) (*state, error) {
 				},
 			},
 		}
+		if o.Viewer {
+			s.Info.ViewerAddress = viewerBase(ports) + "/?bot=" + url.QueryEscape(o.Bot)
+			s.Info.Artifacts = filepath.Join(dir, "artifacts")
+			s.Info.Logs.Viewer = filepath.Join(logs, "viewer.log")
+		}
 		for _, sub := range []string{logs, filepath.Join(dir, "bot")} {
 			if err := os.MkdirAll(sub, 0o755); err != nil {
 				return err
@@ -133,6 +153,11 @@ func (m *Manager) prepare(ctx context.Context, s *state, o UpOptions) error {
 	// Packs first: a wrong path should fail before a long download.
 	if s.Packs, err = stagePacks(o.Packs, filepath.Join(dir, "packs")); err != nil {
 		return err
+	}
+	if s.Viewer != nil {
+		if err := m.ensureTextures(ctx, s.Viewer); err != nil {
+			return err
+		}
 	}
 	source, version, link := o.BDSDir, "custom", false
 	if source == "" {
@@ -210,7 +235,7 @@ func waitRunning(ctx context.Context, dir string, supervisor process) (Info, err
 func logTail(logs Logs) string {
 	const keep = 2000
 	var out strings.Builder
-	for _, path := range []string{logs.Boot, logs.BDS, logs.Bot, logs.Supervisor} {
+	for _, path := range []string{logs.Boot, logs.BDS, logs.Bot, logs.Viewer, logs.Supervisor} {
 		raw, err := os.ReadFile(path)
 		if err != nil || len(raw) == 0 {
 			continue
@@ -263,10 +288,11 @@ func (m *Manager) remove(dir string, keep bool) error {
 		return err
 	}
 	if s.Supervisor.alive() {
-		// The supervisor shuts the server down cleanly. It gives the bot 10
-		// and the server 30 seconds before it resorts to killing them.
+		// The supervisor shuts the server down cleanly. It gives the
+		// viewer and the bot 10 seconds each, and the server 30, before it
+		// resorts to killing them.
 		if _, err := s.call(context.Background(), "/stop", ""); err == nil {
-			s.Supervisor.waitGone(50 * time.Second)
+			s.Supervisor.waitGone(60 * time.Second)
 		}
 	}
 	// Whatever is left lost its supervisor or did not listen to it.
@@ -274,7 +300,7 @@ func (m *Manager) remove(dir string, keep bool) error {
 		return err
 	}
 	var errs []error
-	for _, p := range []process{s.Supervisor, s.BotProcess, s.BDS} {
+	for _, p := range []process{s.Supervisor, s.Browser, s.BotProcess, s.BDS} {
 		if err := p.kill(); err != nil {
 			errs = append(errs, fmt.Errorf("stop process %d: %w", p.PID, err))
 		} else if !p.waitGone(10 * time.Second) {

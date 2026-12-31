@@ -27,6 +27,8 @@ Options:
   --highlight-timelapse <factor> Playback factor for highlight:start/end
                                  (default GOTESTBDS_HIGHLIGHT_TIMELAPSE or 1;
                                  1 = realtime showcase moments)
+  --stills                       Take screenshots until the bot is gone, across
+                                 runs, and record no video
   --keep-raw                     Keep the real-time original as run-full.webm
   --log-level <level>            debug | info | warn | error (default info)
   --help                         Show this help
@@ -55,6 +57,7 @@ interface ParsedArgs {
     idleTimelapse?: number;
     highlightTimelapse?: number;
     keepRaw?: boolean;
+    stills?: boolean;
     logLevel?: LogLevel;
   };
 }
@@ -127,6 +130,10 @@ export function parseArgs(argv: string[]): ParsedArgs {
     }
     if (a === "--keep-raw") {
       options.keepRaw = true;
+      continue;
+    }
+    if (a === "--stills") {
+      options.stills = true;
       continue;
     }
     if (a === "--log-level") {
@@ -245,6 +252,7 @@ async function main(): Promise<void> {
     timelapse,
     idleTimelapse,
     highlightTimelapse,
+    stills: parsed.options.stills ?? false,
     keepRaw: parsed.options.keepRaw ?? process.env.GOTESTBDS_KEEP_RAW === "1",
     ...(parsed.options.videoOut ? { videoOut: parsed.options.videoOut } : {}),
   };
@@ -254,7 +262,10 @@ async function main(): Promise<void> {
   // which loses the recording. With one, shutdown always runs the normal path.
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
     process.on(signal, () => {
-      console.warn(`capture: ${signal} received; finishing the run video`);
+      console.warn(
+        `capture: ${signal} received; ` +
+          (opts.stills ? "closing the browser" : "finishing the run video"),
+      );
       requestHarnessShutdown();
     });
   }

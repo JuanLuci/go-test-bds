@@ -409,7 +409,7 @@ jobs:
   environments:
     name: Environments (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -461,13 +461,30 @@ jobs:
           export GOTESTBDS_LIVE_EXAMPLE_PACK="$root/testdata/example-pack"
           go test -count=1 -v -timeout 6m -run '^TestLiveMCP$' ./gotestbds/env
 
+      - name: Build viewer app and capture program
+        working-directory: viewer
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx vite build
+          npm run build:capture
+
+      - name: Two viewers against live BDS
+        run: |
+          root=$PWD
+          if [ "$RUNNER_OS" = Windows ]; then root=$(cygpath -m "$PWD"); fi
+          export GOTESTBDS_LIVE_BINARY="$root/bin/gotestbds$(go env GOEXE)"
+          export GOTESTBDS_VIEWER_DIR="$root/viewer"
+          export GOTESTBDS_LIVE_LOGS="$root/env-logs/viewers"
+          go test -count=1 -v -timeout 10m -run '^TestLiveViewers$' ./gotestbds/env
+
       - name: Nothing is left running
         if: always()
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
-            left=$(tasklist | grep -iE 'bedrock_server|gotestbds' || true)
+            left=$(tasklist | grep -iE 'bedrock_server|gotestbds|chrome' || true)
           else
-            left=$(pgrep -a 'bedrock_server|gotestbds' || true)
+            left=$(pgrep -a 'bedrock_server|gotestbds|chrome' || true)
           fi
           echo "left: ${left:-nothing}"
           test -z "$left"

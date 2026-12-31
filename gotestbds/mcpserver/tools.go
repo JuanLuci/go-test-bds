@@ -45,6 +45,7 @@ type startInput struct {
 	Packs      []string          `json:"packs,omitempty" jsonschema:"paths to pack folders, folders of packs, or .mcpack, .mcaddon and .zip files"`
 	Properties map[string]string `json:"properties,omitempty" jsonschema:"extra server.properties entries, such as gamemode or level-seed"`
 	Bot        string            `json:"bot,omitempty" jsonschema:"player name of the bot, TestBot by default"`
+	Viewer     bool              `json:"viewer,omitempty" jsonschema:"also start a viewer, which screenshot needs; it renders in a browser, so leave it out unless pictures matter"`
 }
 
 type stopInput struct {
@@ -118,6 +119,7 @@ func (s *server) addTools(out *mcp.Server) {
 			o := env.UpOptions{
 				Name: in.Name, Packs: in.Packs, Bot: in.Bot, Timeout: bootTimeout,
 				BDSVersion: s.options.BDSVersion, BDSDir: s.options.BDSDir,
+				Viewer: in.Viewer, ViewerDir: s.options.ViewerDir,
 			}
 			if o.Bot == "" {
 				o.Bot = "TestBot"
@@ -212,11 +214,11 @@ func (s *server) addTools(out *mcp.Server) {
 				object{"action": instruction.Move, "source": in.From, "destination": in.To, "count": in.Count})
 			return object{"moved": in.Count}, err
 		})
-	add(out, "screenshot", "Take a picture of what the bot sees and return its path. Only works when the bot runs with a viewer.",
+	add(out, "screenshot", "Take a picture of the bot and its surroundings and return the path of the image file. Needs an environment that was started with viewer.",
 		func(ctx context.Context, in screenshotInput) (any, error) {
 			picture, err := s.wait(ctx, in.target, "screenshot", object{"label": in.Label}, maxWait)
 			if err != nil && strings.Contains(err.Error(), "no subscriber attached") {
-				return nil, fmt.Errorf("environment %q has no viewer, so there is no picture to take", in.Environment)
+				return nil, fmt.Errorf("environment %q has no viewer: start one with viewer set to true", in.Environment)
 			}
 			return picture, err
 		})

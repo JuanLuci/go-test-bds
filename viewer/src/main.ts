@@ -46,6 +46,12 @@ const filmNametags =
 /** Film draws the recording bot unless the page opts back in. */
 const filmShowSelf =
   pageParams.get("showSelf") === "1" || pageParams.get("showSelf") === "true";
+/**
+ * Draw only when `__viewer.paint()` asks for it. Drawing without a graphics card
+ * takes every core there is, and a page that only serves stills is looked at
+ * once in a while.
+ */
+const paintOnDemand = pageParams.get("paint") === "demand";
 /** Extra player names to omit (`--hide`). */
 const filmHideNames = hideNameSet(pageParams.get("hide"));
 /** Live mode does not apply `--hide`. */
@@ -261,6 +267,7 @@ installViewerHandle(
   () => jsonUi.getResolver() !== null,
   () => paintGeneration,
   () => kickViewer(),
+  () => paintFrame(true),
 );
 
 camera.bindOrbitControls(canvas);
@@ -496,13 +503,24 @@ function paintFrame(force = false): void {
   paintGeneration++;
 }
 
+/** Keep the meshes up to date without drawing them. */
+function prepareFrame(): void {
+  const state = store.getState();
+  if (state.schemaOk) {
+    if (scene.hasPendingWorldClear) scene.drainPendingWorldClear();
+    if (scene.pendingRemeshCount > 0) scene.tickRemesh(state);
+  }
+  paintGeneration++;
+}
+
 function frame(): void {
   // Always re-schedule via finally: an uncaught throw in remesh/render used
   // to kill rAF permanently, which ends Playwright's recordVideo (Chromium
   // only emits video frames when the page paints) while page.screenshot() /
   // evaluate still succeed — the showcase-01 stall.
   try {
-    paintFrame(false);
+    if (paintOnDemand) prepareFrame();
+    else paintFrame(false);
   } catch (err) {
     console.warn("viewer: paint frame failed (kept alive):", err);
   } finally {

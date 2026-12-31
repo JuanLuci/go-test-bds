@@ -3,8 +3,8 @@
 // through the bot and read what the server says.
 //
 // It speaks over stdin and stdout only, so nothing else can connect to it. No
-// tool runs a shell command: the programs it starts are the server and this
-// binary, and neither can be chosen by a tool.
+// tool runs a shell command: the programs it starts are the server, this binary
+// and the viewer, and none of them can be chosen by a tool.
 package mcpserver
 
 import (
@@ -42,6 +42,9 @@ type Options struct {
 	// BDSVersion and BDSDir are passed on to env.UpOptions.
 	BDSVersion string
 	BDSDir     string
+	// ViewerDir is where start_environment finds the viewer. Empty means
+	// env.DefaultViewerDir.
+	ViewerDir string
 }
 
 // Main runs `gotestbds mcp` with the arguments after "mcp" and returns the exit
@@ -57,6 +60,7 @@ func Main(args []string, stderr io.Writer) int {
 	root := set.String("root", "", "folder for environments and downloaded servers (default $GOTESTBDS_ENV_ROOT or the user cache)")
 	set.StringVar(&o.BDSVersion, "bds-version", env.DefaultBDSVersion, "server version, or latest")
 	set.StringVar(&o.BDSDir, "bds-dir", "", "use this unpacked server instead of downloading one")
+	set.StringVar(&o.ViewerDir, "viewer-dir", "", "built viewer folder, as for env up")
 	if err := set.Parse(args); errors.Is(err, flag.ErrHelp) {
 		return 0
 	} else if err != nil {

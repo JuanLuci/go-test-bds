@@ -18,6 +18,7 @@ import (
 // Options configures a Manager.
 type Options struct {
 	CacheDir              string
+	PackDir               string // where server packs are unpacked; CacheDir when empty
 	BaselineTag           string
 	AcceptServerPacks     bool
 	Offline               bool
@@ -76,6 +77,9 @@ func Start(ctx context.Context, opts Options) *Manager {
 	if opts.BaselineTag == "" {
 		opts.BaselineTag = DefaultBaselineTag
 	}
+	if opts.PackDir == "" {
+		opts.PackDir = opts.CacheDir
+	}
 	if opts.MemoryPerformanceTier <= 0 {
 		opts.MemoryPerformanceTier = 5
 	}
@@ -84,7 +88,7 @@ func Start(ctx context.Context, opts Options) *Manager {
 	}
 	m := &Manager{
 		opts:  opts,
-		cache: Cache{Root: opts.CacheDir},
+		cache: Cache{Root: opts.PackDir},
 		log:   opts.Logger,
 		ready: make(chan struct{}),
 	}

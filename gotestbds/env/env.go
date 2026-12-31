@@ -42,6 +42,7 @@ type Ports struct {
 	Server   int `json:"server"`
 	ServerV6 int `json:"serverV6"`
 	Control  int `json:"control"`
+	Viewer   int `json:"viewer,omitempty"`
 }
 
 // Logs are the absolute paths of an environment's log files.
@@ -52,6 +53,8 @@ type Logs struct {
 	Boot       string `json:"boot"`
 	Bot        string `json:"bot"`
 	Supervisor string `json:"supervisor"`
+	// Viewer is the output of the browser that takes the screenshots.
+	Viewer string `json:"viewer,omitempty"`
 }
 
 // Info is what the commands print about an environment.
@@ -68,10 +71,14 @@ type Info struct {
 	ServerAddress string `json:"serverAddress"`
 	// ControlAddress is the base URL of the bot's instruction API.
 	ControlAddress string `json:"controlAddress"`
-	Bot            string `json:"bot"`
-	BotRunning     bool   `json:"botRunning"`
-	Logs           Logs   `json:"logs"`
-	PIDs           PIDs   `json:"pids"`
+	// ViewerAddress is a page that shows what the bot sees, and Artifacts the
+	// folder its screenshots go to. Both are empty without a viewer.
+	ViewerAddress string `json:"viewerAddress,omitempty"`
+	Artifacts     string `json:"artifacts,omitempty"`
+	Bot           string `json:"bot"`
+	BotRunning    bool   `json:"botRunning"`
+	Logs          Logs   `json:"logs"`
+	PIDs          PIDs   `json:"pids"`
 }
 
 // PIDs are the processes that belong to an environment. Zero means not running.
@@ -79,6 +86,7 @@ type PIDs struct {
 	Supervisor int `json:"supervisor"`
 	BDS        int `json:"bds"`
 	Bot        int `json:"bot"`
+	Viewer     int `json:"viewer,omitempty"`
 }
 
 // state is the content of state.json. `up` writes it once to claim the name and
@@ -92,12 +100,15 @@ type state struct {
 	Supervisor process `json:"supervisor"`
 	BDS        process `json:"bds"`
 	BotProcess process `json:"bot"`
+	// Browser renders the bot's view and takes the screenshots.
+	Browser process `json:"browser"`
 
 	// ConsoleAddress and ConsoleToken reach the supervisor.
 	ConsoleAddress string `json:"consoleAddress"`
 	ConsoleToken   string `json:"consoleToken"`
 
 	Packs        []installedPack `json:"packs"`
+	Viewer       *viewerSetup    `json:"viewer,omitempty"`
 	StartTimeout time.Duration   `json:"startTimeout"`
 }
 
@@ -211,6 +222,9 @@ func (s *state) live() Info {
 	}
 	if s.BotProcess.alive() {
 		info.PIDs.Bot = s.BotProcess.PID
+	}
+	if s.Browser.alive() {
+		info.PIDs.Viewer = s.Browser.PID
 	}
 	info.BotRunning = info.PIDs.Bot != 0
 	preparing := s.Supervisor.PID == 0 && s.Creator.alive()

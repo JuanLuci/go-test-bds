@@ -297,6 +297,7 @@ function delta(tick: number): JsonlFrame {
 function spawnHarness(
   stream: string,
   videoOut?: string,
+  ...more: string[]
 ): ChildProcessWithoutNullStreams {
   return spawn(
     process.execPath,
@@ -315,6 +316,7 @@ function spawnHarness(
       "--log-level",
       "info",
       ...(videoOut ? ["--video-out", videoOut] : []),
+      ...more,
     ],
     {
       cwd: viewerRoot,
@@ -480,6 +482,66 @@ test("capture harness: stills + one run video against fake bot", async () => {
     if (child && child.exitCode === null && child.signalCode === null) {
       child.kill("SIGTERM");
     }
+    await bot.close();
+  }
+});
+
+// An environment keeps one harness for as long as its bot is there, so neither
+// the end of a run nor the recording limit may end it.
+test("capture harness: --stills outlives runs and records nothing", async () => {
+  test.setTimeout(120_000);
+  await buildCaptureCli();
+
+  const bot = await startFakeBot();
+  let child: ChildProcessWithoutNullStreams | undefined;
+  try {
+    child = spawnHarness(
+      bot.url,
+      undefined,
+      "--stills",
+      "--max-segment-seconds",
+      "1",
+    );
+    let out = "";
+    child.stdout.on("data", (c: Buffer) => (out += c.toString()));
+    child.stderr.on("data", (c: Buffer) => (out += c.toString()));
+    const exited = new Promise<number | null>((resolve, reject) => {
+      child!.on("error", reject);
+      child!.on("exit", (code) => resolve(code));
+    });
+    // What `env up` waits for.
+    await waitFor(() => out.includes("stills attached"), 60_000);
+    await new Promise((r) => setTimeout(r, 1_500));
+
+    for (const run of ["first", "second"]) {
+      bot.stream.broadcast(mark("runStart", { runId: run }));
+      bot.stream.broadcast(mark("runEnd", { runId: run, status: "passed" }));
+    }
+    bot.stream.broadcast(delta(120));
+    bot.stream.broadcast({
+      v: 1,
+      type: "capture",
+      bot: "TestBot",
+      id: "cap-late",
+      minTick: 120,
+      timeoutMs: 20_000,
+      ext: "png",
+      label: "after-the-runs",
+    });
+    await waitFor(
+      () =>
+        bot.errors.length > 0 ||
+        child!.exitCode !== null ||
+        bot.artifacts.some((a) => a.captureId === "cap-late"),
+    );
+    expect(bot.errors, out).toEqual([]);
+    expect(child.exitCode, out).toBeNull();
+
+    bot.stream.closeAll();
+    expect(await exited, out).toBe(0);
+    expect(bot.artifacts.some((a) => a.kind === "video")).toBe(false);
+  } finally {
+    child?.kill();
     await bot.close();
   }
 });

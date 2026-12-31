@@ -17,7 +17,11 @@ const (
 // pickPorts chooses ports that nothing listens on and no known environment has
 // reserved. A stopped or starting environment keeps its reservation, which a
 // bind test alone would miss.
-func pickPorts(reserved map[int]bool) (Ports, error) {
+func pickPorts(reserved map[int]bool, viewer bool) (Ports, error) {
+	want := 3
+	if viewer {
+		want = 4
+	}
 	var picked []int
 	for range 2000 {
 		port := firstPort + rand.IntN(lastPort-firstPort+1)
@@ -25,9 +29,14 @@ func pickPorts(reserved map[int]bool) (Ports, error) {
 			continue
 		}
 		reserved[port] = true
-		if picked = append(picked, port); len(picked) == 3 {
-			return Ports{Server: picked[0], ServerV6: picked[1], Control: picked[2]}, nil
+		if picked = append(picked, port); len(picked) < want {
+			continue
 		}
+		ports := Ports{Server: picked[0], ServerV6: picked[1], Control: picked[2]}
+		if viewer {
+			ports.Viewer = picked[3]
+		}
+		return ports, nil
 	}
 	return Ports{}, fmt.Errorf("no free ports between %d and %d", firstPort, lastPort)
 }

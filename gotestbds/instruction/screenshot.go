@@ -2,7 +2,6 @@ package instruction
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/smell-of-curry/go-test-bds/gotestbds/actor"
@@ -32,7 +31,7 @@ func (*Screenshot) Name() string {
 // Execute serialises the bot loop that produces those ticks — a self-deadlock.
 func (s *Screenshot) Run(ctx context.Context, b *bot.Bot) error {
 	if s.hub == nil {
-		return fmt.Errorf("viewer: no subscriber attached")
+		return viewer.ErrNoSubscriber
 	}
 
 	timeoutMs := s.TimeoutMs
@@ -60,6 +59,7 @@ func (s *Screenshot) Run(ctx context.Context, b *bot.Bot) error {
 	}
 	s.result = map[string]any{
 		"path":   art.Path,
+		"file":   art.File,
 		"width":  art.Width,
 		"height": art.Height,
 		"bytes":  art.Bytes,

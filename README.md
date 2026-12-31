@@ -235,6 +235,8 @@ environment started and deletes its folder, or keeps the world and logs with
   `.zip`. The files are copied, so run `down` and `up` again after a change.
 - `--property key=value` sets anything else in `server.properties`. Defaults are
   creative, peaceful and a view distance of 4.
+- `--viewer` also starts a [viewer](#watch-a-run), so that the bot can take
+  screenshots. See below.
 - BDS is downloaded from Mojang once, under the
   [Minecraft EULA](https://www.minecraft.net/eula), and shared. The version is
   pinned; `--bds-version latest` or `--bds-dir <folder>` picks another.
@@ -245,6 +247,32 @@ environment started and deletes its folder, or keeps the world and logs with
 
 Works on Linux and Windows. The server only takes joins from this machine, because
 it runs without checking accounts. `--property server-ip=` opens it to your network.
+
+#### Screenshots in an environment
+
+Build the viewer once. It needs Node.js:
+
+```bash
+cd viewer
+npm ci && npx playwright install chromium
+npm run build && npm run build:capture
+```
+
+`env up --viewer` then gives the environment its own viewer on its own port, and
+returns once that shows the world. The `screenshot` instruction answers with the
+picture's `file`, which goes when the environment does. Open `viewerAddress` from
+the JSON to watch along.
+
+- The program looks for the `viewer` folder beside its own (`bin/gotestbds` finds
+  `viewer`). `--viewer-dir` or `GOTESTBDS_VIEWER_DIR` names another.
+- The first start downloads the vanilla textures and fails without them. All
+  environments share that copy. Your packs are unpacked for each one, so a changed
+  texture shows up without a new pack version.
+- Each viewer is a browser that draws without a graphics card. It takes about 1 GB
+  of memory, and starting it or taking a picture keeps the processor busy. Leave it
+  out where pictures do not matter.
+- It takes stills only. For a video, run the bot and the
+  [capture harness](viewer/README.md#capture-harness) yourself.
 
 ### Let an agent run the test
 
@@ -263,9 +291,10 @@ script errors. `bot_action` reaches every other bot instruction.
   read packs from any folder that your user can read.
 - Environments outlive the connection, so an agent has to stop what it started.
   `gotestbds env list` shows what is left.
-- `--root`, `--bds-version` and `--bds-dir` work as they do for `env up`, but only
+- `--root`, `--bds-version`, `--bds-dir` and `--viewer-dir` work as they do for `env up`, but only
   for whoever sets up the server, not for the agent.
-- `screenshot` needs a viewer, which an environment cannot start yet.
+- `screenshot` needs an environment that was started with `viewer`, and a viewer
+  that is [built](#screenshots-in-an-environment).
 
 ### What you can ask the bot to do
 

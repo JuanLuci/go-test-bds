@@ -145,28 +145,48 @@ func (sv *supervisor) run(ctx context.Context) error {
 	if err := watch.waitAlso(starting, joined, bds, bot, "the bot to join"); err != nil {
 		return err
 	}
+	viewer, err := sv.startViewer(starting, bds)
+	var viewerDone chan struct{}
+	if viewer != nil {
+		viewerDone = viewer.done
+		defer viewer.stop(func() error { return askToExit(viewer.cmd.Process) }, 10*time.Second)
+	}
+	if err != nil {
+		return err
+	}
 	if err := sv.update(func(s *state) { s.Info.Status = StatusRunning }); err != nil {
 		return err
 	}
 	sv.log.Info("environment running", "name", info.Name)
 
-	select {
-	case <-ctx.Done():
-	case <-bds.done:
-		return fmt.Errorf("the server exited: %v", exitReason(bds))
-	case <-bot.done:
-		// The server is still worth inspecting without its bot.
-		sv.log.Warn("the bot exited", "reason", exitReason(bot))
-		if err := sv.update(func(s *state) { s.Info.Error = "the bot exited: " + exitReason(bot) }); err != nil {
-			return err
-		}
+	// The server is still worth inspecting without its bot or viewer.
+	lost := func(c *child) error {
+		sv.log.Warn(c.name+" exited", "reason", exitReason(c))
+		return sv.update(func(s *state) { s.Info.Error = c.name + " exited: " + exitReason(c) })
+	}
+	botDone := bot.done
+	for {
 		select {
 		case <-ctx.Done():
+			return nil
 		case <-bds.done:
 			return fmt.Errorf("the server exited: %v", exitReason(bds))
+		case <-botDone:
+			botDone = nil
+			if err := lost(bot); err != nil {
+				return err
+			}
+		case <-viewerDone:
+			viewerDone = nil
+			// It ends with the bot, whose exit is then the one to report.
+			if !bot.running() {
+				continue
+			}
+			if err := lost(viewer); err != nil {
+				return err
+			}
 		}
 	}
-	return nil
 }
 
 func exitReason(c *child) string {
@@ -205,7 +225,7 @@ func (sv *supervisor) startBDS(logPath string, patterns ...*regexp.Regexp) (*chi
 		_ = file.Close()
 		return nil, nil, err
 	}
-	bds, err := startChild(cmd)
+	bds, err := startChild("the server", cmd)
 	if err != nil {
 		_ = file.Close()
 		return nil, nil, fmt.Errorf("start the server: %w", err)
@@ -265,17 +285,21 @@ func (sv *supervisor) startBot() (*child, error) {
 		return nil, err
 	}
 	defer file.Close()
-	cmd := exec.Command(self,
+	args := []string{
 		"--address", info.ServerAddress,
 		"--name", info.Bot,
 		"--bots", "1",
-		"--control", "127.0.0.1:"+strconv.Itoa(info.Ports.Control),
-	)
+		"--control", "127.0.0.1:" + strconv.Itoa(info.Ports.Control),
+	}
+	if sv.state.Viewer != nil {
+		args = append(args, viewerArgs(sv.state)...)
+	}
+	cmd := exec.Command(self, args...)
 	// The runner writes its config.toml to the working directory.
 	cmd.Dir = filepath.Join(sv.dir, "bot")
 	cmd.Env = botEnv()
 	cmd.Stdout, cmd.Stderr = file, file
-	bot, err := startChild(cmd)
+	bot, err := startChild("the bot", cmd)
 	if err != nil {
 		return nil, fmt.Errorf("start the bot: %w", err)
 	}
@@ -405,12 +429,12 @@ func (w *lineWatch) wait(ctx context.Context, pattern *regexp.Regexp, bds *child
 	return w.waitAlso(ctx, pattern, bds, nil, what)
 }
 
-// waitAlso waits for a pattern and fails early when the server, or the bot if
-// there is one, ends first.
-func (w *lineWatch) waitAlso(ctx context.Context, pattern *regexp.Regexp, bds, bot *child, what string) error {
-	var botDone <-chan struct{}
-	if bot != nil {
-		botDone = bot.done
+// waitAlso waits for a pattern and fails early when the server, or the other
+// child if there is one, ends first.
+func (w *lineWatch) waitAlso(ctx context.Context, pattern *regexp.Regexp, bds, other *child, what string) error {
+	var otherDone <-chan struct{}
+	if other != nil {
+		otherDone = other.done
 	}
 	select {
 	case <-w.seen[pattern]:
@@ -419,8 +443,8 @@ func (w *lineWatch) waitAlso(ctx context.Context, pattern *regexp.Regexp, bds, b
 		return fmt.Errorf("waiting for %s: a server port was taken by another program", what)
 	case <-bds.done:
 		return fmt.Errorf("waiting for %s: the server exited: %s", what, exitReason(bds))
-	case <-botDone:
-		return fmt.Errorf("waiting for %s: the bot exited: %s", what, exitReason(bot))
+	case <-otherDone:
+		return fmt.Errorf("waiting for %s: %s exited: %s", what, other.name, exitReason(other))
 	case <-ctx.Done():
 		return fmt.Errorf("waiting for %s: %w", what, ctx.Err())
 	}

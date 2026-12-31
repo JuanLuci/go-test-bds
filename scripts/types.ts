@@ -204,7 +204,10 @@ export interface ClickedFormButton {
 
 /** Result of the `screenshot` instruction. */
 export interface ScreenshotResult {
+  /** Relative to the run's artefact folder. */
   path: string;
+  /** Absolute path on the machine the bot runs on. */
+  file: string;
   width: number;
   height: number;
   bytes: number;
