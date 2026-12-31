@@ -239,6 +239,9 @@ environment started and deletes its folder, or keeps the world and logs with
   [Minecraft EULA](https://www.minecraft.net/eula), and shared. The version is
   pinned; `--bds-version latest` or `--bds-dir <folder>` picks another.
 - Everything lives below `--root`, `GOTESTBDS_ENV_ROOT` or your user cache.
+- With a small add-on an environment takes about 500 MB of memory, and four at once
+  peaked at 2 GB. The [swarm check](.github/workflows/swarm.yml) measures it: four
+  agents on one runner, ten runs each.
 
 Works on Linux and Windows. The server only takes joins from this machine, because
 it runs without checking accounts. `--property server-ip=` opens it to your network.
