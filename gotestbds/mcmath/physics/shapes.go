@@ -58,6 +58,11 @@ var shapes = func() map[string][]cube.BBox {
 
 // collisionBoxes returns what bl collides with, in block-local space.
 func collisionBoxes(bl world.Block, pos cube.Pos, source world.BlockSource) []cube.BBox {
+	if custom, ok := bl.(interface{ CollisionBoxes() ([]cube.BBox, bool) }); ok {
+		if boxes, known := custom.CollisionBoxes(); known {
+			return boxes
+		}
+	}
 	name, _ := bl.EncodeBlock()
 	if known, ok := shapes[name]; ok {
 		return known
