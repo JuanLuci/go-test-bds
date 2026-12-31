@@ -55,7 +55,7 @@ func assertObserved(t *testing.T, b *bot.Bot, inventory, container string) {
 	if got, want := observe(t, b, &GetInventory{}), `{"heldSlot":0,"items":`+inventory+`}`; got != want {
 		t.Errorf("getInventory = %s\nwant %s", got, want)
 	}
-	if got, want := observe(t, b, &GetContainer{}), `{"type":"chest","items":`+container+`}`; got != want {
+	if got, want := observe(t, b, &GetContainer{}), `{"type":"chest","pos":{"x":0,"y":0,"z":0},"slots":0,"items":`+container+`}`; got != want {
 		t.Errorf("getContainer = %s\nwant %s", got, want)
 	}
 	if t.Failed() {
@@ -209,7 +209,7 @@ func TestGetContainer(t *testing.T) {
 	}
 
 	openChest(b, protocol.ItemInstance{}, itemOf(customItem, 40, 6))
-	if got, want := observe(t, b, &GetContainer{}), `{"type":"chest","items":[{"slot":1,"name":"unknown:9001","count":6}]}`; got != want {
+	if got, want := observe(t, b, &GetContainer{}), `{"type":"chest","pos":{"x":0,"y":0,"z":0},"slots":2,"items":[{"slot":1,"name":"unknown:9001","count":6}]}`; got != want {
 		t.Fatalf("getContainer = %s\nwant %s", got, want)
 	}
 

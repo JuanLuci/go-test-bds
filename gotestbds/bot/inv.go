@@ -39,7 +39,7 @@ type ItemStackRequestError struct {
 
 // Error ...
 func (e *ItemStackRequestError) Error() string {
-	return fmt.Sprintf("server rejected item stack request %d with status %d", e.RequestID, e.Status)
+	return fmt.Sprintf("server rejected item stack request %d with status %d (%s)", e.RequestID, e.Status, stackStatusName(e.Status))
 }
 
 // itemStackRequest is a request the server has not answered yet.
