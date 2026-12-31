@@ -1,6 +1,7 @@
 package actor
 
 import (
+	"github.com/smell-of-curry/go-test-bds/gotestbds/mcmath/physics/movement"
 	"math"
 	"testing"
 
@@ -167,7 +168,7 @@ func TestMovingInputStillNormalizesDirection(t *testing.T) {
 	a, conn := newLookActor(t)
 	a.Move(a.Position(), cube.Rotation{0, 0})
 	a.moving = true
-	a.delta = mgl64.Vec3{0.3, 0, 0.4}
+	a.input = movement.Input{Forward: true, Left: true}
 	a.SendMovement()
 	pk := lookAuthInput(t, conn)
 	if math.Abs(float64(pk.MoveVector.Len()-1)) > 1e-6 || pk.MoveVector[0] <= 0 || pk.MoveVector[1] <= 0 {

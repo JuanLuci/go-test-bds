@@ -25,6 +25,7 @@ func (*RespawnHandler) Handle(p packet.Packet, _ *Bot, a *actor.Actor) error {
 	feet := mcmath.Vec32To64(respawn.Position).Sub(mgl64.Vec3{0, eyeOffset})
 	a.Move(feet, a.Rotation())
 	a.SetVelocity(mgl64.Vec3{})
+	a.ForgetMovement()
 	a.SetChunkLoadCenter(cube.PosFromVec3(feet))
 	a.CompleteRespawn()
 	return nil

@@ -261,6 +261,15 @@ when its issue is closed.
   instead of waiting for the next tick. `NetworkChunkPublisherUpdate.Radius` is
   in **blocks** (`chunkRadius << 4`), so it decodes with `>> 4` — shifting it the
   other way turns an 8-chunk view into 2048 and disables pruning entirely.
+- BDS simulates every player from `PlayerAuthInput` and pulls it a little towards
+  what the client says, or sends `CorrectPlayerMovePrediction` when the two are more
+  than `player-position-acceptance-threshold` apart. A bot that computes a tick
+  differently is therefore not where a player would be, and nothing is logged.
+  `physics.Computer` has the server's order: input, move, then gravity and friction.
+  Motion and corrections are about a tick that is over, so `Actor.Push` and
+  `Actor.Correct` go back to it and repeat the ticks since. To check a change, start
+  an environment with `--property server-authoritative-movement-strict=true`: the
+  server then goes its own way, and corrects every tick that differs.
 - Custom `UnmarshalJSON` must never unmarshal into its own receiver: `Pos` did,
   which recursed until the stack overflowed and killed the bot on the first
   instruction carrying a position (`getBlock`). Decode through a plain

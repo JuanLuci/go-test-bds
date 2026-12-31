@@ -25,8 +25,14 @@ import (
 // movementData ...
 type movementData struct {
 	moving bool
-	delta  mgl64.Vec3
-	tick   uint64
+	// input is what this tick's movement starts from, set by MoveRawInput.
+	input movement.Input
+	delta mgl64.Vec3
+	// collided is set while something is in the way of the horizontal movement.
+	collided bool
+	// history has the last ticks, oldest first, for the server to rewind to.
+	history []tickRecord
+	tick    uint64
 
 	sneaking, sprinting, swimming, crawling, gliding, immobile, onGround bool
 	movementBitset                                                       protocol.InputFlags
@@ -222,18 +228,23 @@ func (a *Actor) Speed() float64 {
 	mPerSecond := 4.317
 	mPerTick := mPerSecond / 20
 	// TODO swimming speed.
+	multiplier := a.movementAttribute() * 10
+	if !a.OnGround() && a.State().Sprinting() {
+		// sprinting does not affect air strafing.
+		multiplier /= 1.3
+	}
+	return mPerTick * multiplier
+}
+
+// movementAttribute returns how fast the server lets the Actor walk.
+func (a *Actor) movementAttribute() float64 {
 	attr := a.Attributes().Speed()
 	// NaN/Inf fail `attr <= 0` in Go, then poison walk → clampVel zeroes move
 	// → fruitless_stuck with a path. Treat non-finite like missing.
 	if attr <= 0 || math.IsNaN(attr) || math.IsInf(attr, 0) {
 		attr = defaultMovementAttribute
 	}
-	multiplier := attr * 10
-	if !a.OnGround() && a.State().Sprinting() {
-		// sprinting does not affect air strafing.
-		multiplier /= 1.3
-	}
-	return mPerTick * multiplier
+	return attr
 }
 
 // Jump makes Actor jump. It leaves the ground on the next tick.
@@ -247,14 +258,18 @@ func (a *Actor) Jump() {
 	if !a.OnGround() {
 		return
 	}
-	vel := a.Velocity()
-	jumpVel := 0.52
-	if e, ok := a.Effect(effect.JumpBoost); ok {
-		jumpVel = jumpVel + float64(e.Level())/10
-	}
-	vel[1] = jumpVel
-	a.SetVelocity(vel)
 	a.jumped = true
+}
+
+// jumpVelocity returns the vertical velocity that a jump starts with.
+func (a *Actor) jumpVelocity() float64 {
+	vel := 0.42
+	if e, ok := a.Effect(effect.JumpBoost); ok {
+		// The bot keeps the amplifier that the server sends, which is 0 for the
+		// first level.
+		vel += float64(e.Level()+1) / 10
+	}
+	return vel
 }
 
 // Immobile ...
@@ -292,16 +307,10 @@ func (a *Actor) SendMovement() {
 	a.SetHeadYaw(float64(yaw))
 
 	if a.moving {
-		// Prefer this-tick walk delta. Velocity alone is usually friction-
-		// decayed horizontal ~0 after physics, so encoding it made every
-		// PlayerAuthInput look idle while Navigate thought it was walking
-		// (server Correct then fought the local sim).
-		src := a.delta
-		if src.LenSqr() < 1e-12 {
-			src = a.Velocity()
-		}
-		rotated := mcmath.RotateVec2(mgl64.Vec2{src.X(), src.Z()}, -a.Rotation().Yaw())
-		moveVector = mgl32.Vec2{float32(rotated.X()), float32(rotated.Y())}
+		// The stick, not the way the bot went: momentum and walls change that,
+		// and the server works them out itself.
+		mv := a.input.MoveVector()
+		moveVector = mgl32.Vec2{float32(mv.X()), float32(mv.Y())}
 	}
 	// Riding: the stick is already in local space. Do not rebuild it from a
 	// walk delta the rider did not take.
@@ -442,14 +451,14 @@ func (a *Actor) tickHoldInput() {
 	}
 }
 
-// tickPhysicsOnly runs gravity/collision without sending AuthInput or clearing
-// the walk bitset. Actor.Tick sends movement after navigation and any held
-// input so the packet includes this tick's walk delta.
-func (a *Actor) tickPhysicsOnly() {
+// tickPhysics moves the Actor by this tick's input, its velocity and gravity. It
+// does not send anything. Actor.Tick sends the movement afterwards.
+func (a *Actor) tickPhysics() {
 	// A ridden player does not simulate their own walk. The server moves the
 	// vehicle from auth input; local physics would fall the rider off it.
 	if a.vehicleUniqueID != 0 {
 		a.SetVelocity(mgl64.Vec3{})
+		a.ForgetMovement()
 		return
 	}
 	// Simulating against a missing OR incomplete column reads air (World.Block),
@@ -463,10 +472,12 @@ func (a *Actor) tickPhysicsOnly() {
 			a.navPhysicsSkipped++
 		}
 		a.SetVelocity(mgl64.Vec3{})
+		a.ForgetMovement()
 		return
 	}
 	a.physicsSkipStreak = 0
 
+	record := tickRecord{tick: a.tick, walk: a.walk()}
 	if a.jumped {
 		// The server jumps on the tick it is told to, so tell it along with the
 		// first position above the ground.
@@ -474,13 +485,28 @@ func (a *Actor) tickPhysicsOnly() {
 		a.movementBitset.Set(packet.InputFlagStartJumping)
 		a.movementBitset.Set(packet.InputFlagJumping)
 		a.movementBitset.Set(packet.InputFlagJumpDown)
+		record.jump = a.jumpVelocity()
 	}
-	physicsTick := a.tickPhysics()
-	a.Move(physicsTick.Position(), a.Rotation())
+	// TODO implement gliding & swimming simulation.
+	m := a.simulate(a.Position(), a.Velocity(), a.onGround, record)
+	if a.Swimming() && a.moving {
+		swum, _, _ := physics.CheckCollision(a.World(), a.State().Box(), m.Position(), a.Rotation().Vec3().Mul(a.Speed()))
+		a.Move(m.Position().Add(swum), a.Rotation())
+	} else {
+		a.Move(m.Position(), a.Rotation())
+	}
+	a.SetVelocity(m.Velocity())
+	a.onGround = m.OnGround()
+	a.collided = m.Collided()
+	a.remember(record)
+}
 
-	a.resolveVelocity(physicsTick.Velocity())
-
-	a.onGround = physicsTick.OnGround()
+// simulate computes a tick of movement without moving the Actor.
+func (a *Actor) simulate(pos, vel mgl64.Vec3, onGround bool, r tickRecord) *physics.Movement {
+	if r.jump != 0 && onGround {
+		vel[1] = r.jump
+	}
+	return a.mc.TickMovement(a.State().Box(), pos, vel, onGround, r.walk, a.World())
 }
 
 // chunkLoaded reports whether the chunk the Actor stands in is ready for physics.
@@ -582,8 +608,9 @@ func (a *Actor) move(pos mgl64.Vec3, rot cube.Rotation) bool {
 	return true
 }
 
-// MoveRawInput moves Actor according to Input
-// should be called once in the tick.
+// MoveRawInput makes the Actor move by input on its next tick, and turn at once.
+//
+// @returns false when a handler refused the input, or the tick already has one.
 func (a *Actor) MoveRawInput(input movement.Input, deltaRotation cube.Rotation) bool {
 	ctx := event.C(a)
 	if a.Handler().HandleInput(ctx, &input); ctx.Cancelled() {
@@ -596,87 +623,25 @@ func (a *Actor) MoveRawInput(input movement.Input, deltaRotation cube.Rotation) 
 	}
 
 	a.fillInput(input)
-	moveVec := input.MoveVector()
-	rotation := a.Rotation().Add(deltaRotation)
-	if moveVec.LenSqr() == 0 {
-		// just rotating.
-		a.Move(a.Position(), rotation)
-		return true
-	}
-
-	a.moving = true
-
-	var move mgl64.Vec3
-	switch {
-	case a.Gliding():
-		// gliding should be simulated by the physics package.
-	case a.Swimming():
-		move = a.swim(rotation)
-	default:
-		move = a.walk(moveVec, rotation)
-	}
-
-	newPos := a.moveLimit(move)
-	a.Move(newPos, rotation)
-
+	a.input = input
+	a.moving = input.MoveVector().LenSqr() != 0
+	a.Move(a.Position(), a.Rotation().Add(deltaRotation))
 	return true
 }
 
-// walk makes Actor simulate walking motion.
-func (a *Actor) walk(moveVec mgl64.Vec2, rotation cube.Rotation) mgl64.Vec3 {
-	moveVec = moveVec.Normalize()
-	move := mcmath.RotateVec2(moveVec, rotation.Yaw()).Mul(a.Speed())
-	return mgl64.Vec3{move.X(), 0, move.Y()}
-}
+// sneakSpeed is how much of the walk is left while sneaking.
+const sneakSpeed = 0.3
 
-// swim makes Actor simulate swimming motion.
-func (a *Actor) swim(rotation cube.Rotation) mgl64.Vec3 {
-	return rotation.Vec3().Mul(a.Speed())
-}
-
-// tickPhysics ...
-func (a *Actor) tickPhysics() *physics.Movement {
-	// TODO implement gliding & swimming simulation.
-	return a.mc.TickMovement(a.State().Box(), a.Position(), a.Velocity(), a.Rotation(), a.World())
-}
-
-// resolveVelocity ...
-func (a *Actor) resolveVelocity(vel mgl64.Vec3) {
-	if vel.LenSqr() < a.delta.LenSqr() && a.moving {
-		if !a.Gliding() && !a.Swimming() {
-			// walking does not affect vertical velocity.
-			a.delta[1] = vel.Y()
-		}
-		a.SetVelocity(a.delta)
-	} else {
-		a.SetVelocity(vel)
+// walk returns what this tick's input does on the ground and in the air.
+func (a *Actor) walk() physics.Walk {
+	if !a.moving || a.Gliding() || a.Swimming() {
+		return physics.Walk{}
 	}
-}
-
-// stepHeight is how high a player gets without a jump, such as onto a slab.
-const stepHeight = 0.5625
-
-// moveLimit returns where moving in the direction ends, given what is in the way.
-func (a *Actor) moveLimit(direction mgl64.Vec3) mgl64.Vec3 {
-	move := func(from, direction mgl64.Vec3) mgl64.Vec3 {
-		dPos, _, _ := physics.CheckCollision(a.World(), a.State().Box(), from, direction)
-		return from.Add(dPos)
+	direction := mcmath.RotateVec2(a.input.MoveVector().Normalize(), a.Rotation().Yaw())
+	if a.Sneaking() {
+		direction = direction.Mul(sneakSpeed)
 	}
-	start := a.Position()
-	straight := move(start, direction)
-	if !a.OnGround() || direction[1] != 0 {
-		return straight
-	}
-	raised := move(start, mgl64.Vec3{0, stepHeight})
-	over := move(raised, direction)
-	if horizontalDistance(start, over) < horizontalDistance(start, straight)+0.001 {
-		return straight
-	}
-	return move(over, mgl64.Vec3{0, start[1] - raised[1]})
-}
-
-func horizontalDistance(a, b mgl64.Vec3) float64 {
-	return math.Hypot(b[0]-a[0], b[2]-a[2])
+	return physics.Walk{Direction: direction, Speed: a.movementAttribute()}
 }
 
 // fillInput fills input flags into movementBitset.

@@ -14,6 +14,10 @@ type SetActorMotionHandler struct{}
 // Handle ...
 func (*SetActorMotionHandler) Handle(p packet.Packet, b *Bot, a *actor.Actor) error {
 	setActorMotion := p.(*packet.SetActorMotion)
+	if setActorMotion.EntityRuntimeID == a.RuntimeID() {
+		a.Push(setActorMotion.Tick, mcmath.Vec32To64(setActorMotion.Velocity))
+		return nil
+	}
 	ent, ok := a.World().Entity(setActorMotion.EntityRuntimeID)
 	if !ok {
 		return fmt.Errorf("unable to find entity with Rid: %d", setActorMotion.EntityRuntimeID)

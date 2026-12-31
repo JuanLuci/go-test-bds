@@ -12,6 +12,7 @@ const (
 	collisionComponent = "minecraft:collision_box"
 	selectionComponent = "minecraft:selection_box"
 	transformComponent = "minecraft:transformation"
+	frictionComponent  = "minecraft:friction"
 )
 
 // BlockCollision returns what a custom block in the given state collides with, in
@@ -79,6 +80,21 @@ func BlockSelection(entry protocol.BlockEntry, state BlockState) ([]cube.BBox, b
 		box = cube.Box(0.5-x1, y0, 0.5+z0, 0.5-x0, y1, 0.5+z1)
 	}
 	return []cube.BBox{transformBox(box, transform)}, true
+}
+
+// BlockFriction returns the minecraft:friction of a custom block in the given
+// state.
+//
+// @param entry The block's definition as the server sent it.
+// @param state The state the block is in.
+// @returns the friction, and false when the block has none of its own.
+func BlockFriction(entry protocol.BlockEntry, state BlockState) (float64, bool) {
+	friction, _, ok := shapeComponents(entry, state, frictionComponent)
+	if !ok {
+		return 0, false
+	}
+	value, ok := mapFloat32(friction, "value")
+	return float64(value), ok
 }
 
 // shapeComponents returns a component and the transformation of a custom block in

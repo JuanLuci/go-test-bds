@@ -68,9 +68,8 @@ func (c Config) New() (actor *Actor) {
 	data.movementBitset = protocol.NewInputFlags(packet.InputFlagCount)
 
 	data.mc = &physics.Computer{
-		Gravity:           0.08,
-		Drag:              0.02,
-		DragBeforeGravity: true,
+		Gravity: 0.08,
+		Drag:    0.02,
 	}
 
 	// The bot never constructs a dragonfly server/world, so nothing else

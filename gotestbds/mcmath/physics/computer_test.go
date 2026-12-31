@@ -27,7 +27,7 @@ func playerBox() cube.BBox {
 // unbounded block volume. Each tick has to return promptly with finite
 // outputs.
 func TestTickMovementPoisonedVelocity(t *testing.T) {
-	c := &Computer{Gravity: 0.08, Drag: 0.02, DragBeforeGravity: true}
+	c := &Computer{Gravity: 0.08, Drag: 0.02}
 	poisoned := []mgl64.Vec3{
 		{math.NaN(), math.NaN(), math.NaN()},
 		{0, math.Inf(-1), 0},
@@ -37,7 +37,7 @@ func TestTickMovementPoisonedVelocity(t *testing.T) {
 	for _, vel := range poisoned {
 		done := make(chan *Movement, 1)
 		go func() {
-			done <- c.TickMovement(playerBox(), mgl64.Vec3{31, 83, -97}, vel, cube.Rotation{}, airSource{})
+			done <- c.TickMovement(playerBox(), mgl64.Vec3{31, 83, -97}, vel, false, Walk{}, airSource{})
 		}()
 		select {
 		case m := <-done:
@@ -58,15 +58,15 @@ func TestTickMovementPoisonedVelocity(t *testing.T) {
 // TestTickMovementPoisonedPosition: a non-finite position freezes the mover
 // instead of sweeping garbage bounds.
 func TestTickMovementPoisonedPosition(t *testing.T) {
-	c := &Computer{Gravity: 0.08, Drag: 0.02, DragBeforeGravity: true}
+	c := &Computer{Gravity: 0.08, Drag: 0.02}
 	done := make(chan *Movement, 1)
 	go func() {
-		done <- c.TickMovement(playerBox(), mgl64.Vec3{math.NaN(), 83, -97}, mgl64.Vec3{0, -1, 0}, cube.Rotation{}, airSource{})
+		done <- c.TickMovement(playerBox(), mgl64.Vec3{math.NaN(), 83, -97}, mgl64.Vec3{0, -1, 0}, false, Walk{}, airSource{})
 	}()
 	select {
 	case m := <-done:
-		if d := m.dpos; d != (mgl64.Vec3{}) {
-			t.Fatalf("poisoned position still moved: %v", d)
+		if m.Velocity() != (mgl64.Vec3{}) || m.Position()[1] != 83 {
+			t.Fatalf("poisoned position still moved to %v by %v", m.Position(), m.Velocity())
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("TickMovement did not return within 5s")

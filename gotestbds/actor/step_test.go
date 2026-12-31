@@ -72,6 +72,7 @@ func (h *stepHandler) HandleJump(*Context) { h.jumps++ }
 func TestJumpTellsTheServer(t *testing.T) {
 	a := Config{Conn: navStubConn{pos: mgl32.Vec3{0.5, 65, 0.5}}}.New()
 	fillFlatFloor(a.World(), -2, 2, 0, 64)
+	a.Tick() // starts to fall
 	a.Tick()
 	if !a.OnGround() {
 		t.Fatalf("not on the ground at %v", a.Position())
@@ -80,13 +81,12 @@ func TestJumpTellsTheServer(t *testing.T) {
 	if a.movementBitset.Load(packet.InputFlagStartJumping) {
 		t.Fatal("told the server to jump before leaving the ground")
 	}
-	a.clearMovement()
-	a.tickPhysicsOnly()
+	a.tickPhysics()
 	if !a.movementBitset.Load(packet.InputFlagStartJumping) || a.Position().Y() <= 65 {
 		t.Fatalf("no jump at %v", a.Position())
 	}
 	a.clearMovement()
-	a.tickPhysicsOnly()
+	a.tickPhysics()
 	if a.movementBitset.Load(packet.InputFlagStartJumping) {
 		t.Fatal("started the same jump twice")
 	}

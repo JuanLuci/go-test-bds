@@ -321,6 +321,9 @@ func (w *World) unknownBlock(rid uint32) UnknownBlock {
 			if boxes, ok := wire.BlockSelection(definition, state); ok {
 				b.selection = &boxes
 			}
+			if friction, ok := wire.BlockFriction(definition, state); ok {
+				b.friction = &friction
+			}
 		}
 	}
 	if w.customBlocks == nil {

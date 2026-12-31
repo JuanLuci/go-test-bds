@@ -1,6 +1,7 @@
 package wire
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -89,6 +90,28 @@ func TestBlockCollisionPermutations(t *testing.T) {
 	}
 	if _, ok := BlockCollision(entry, BlockState{}); ok {
 		t.Error("a condition on a missing state was evaluated")
+	}
+}
+
+// TestBlockFriction reads a definition as BDS sends it.
+func TestBlockFriction(t *testing.T) {
+	friction := func(value float32) map[string]any {
+		return map[string]any{frictionComponent: map[string]any{"value": value}}
+	}
+	entry := protocol.BlockEntry{Properties: map[string]any{
+		"components": friction(0.02),
+		"permutations": []any{
+			map[string]any{"condition": "query.block_state('a:rough') == 1", "components": friction(0.8)},
+		},
+	}}
+	for rough, want := range map[int32]float64{0: 0.02, 1: 0.8} {
+		got, ok := BlockFriction(entry, BlockState{Properties: map[string]any{"a:rough": rough}})
+		if !ok || math.Abs(got-want) > 1e-6 {
+			t.Errorf("a:rough %d: got %v, %v, want %v", rough, got, ok, want)
+		}
+	}
+	if got, ok := BlockFriction(protocol.BlockEntry{}, BlockState{}); ok {
+		t.Errorf("a block without the component has friction %v", got)
 	}
 }
 
