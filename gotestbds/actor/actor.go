@@ -907,13 +907,13 @@ func (a *Actor) unloadChunks() {
 
 // PlaceBlock makes Actor to place a block.
 func (a *Actor) PlaceBlock(pos cube.Pos) error {
-	held := a.HeldItem()
-	if held.Empty() {
+	// Judge by the wire form: the decoded item is air for an add-on's block.
+	held := a.Inventory().RawStack(a.heldSlot)
+	if held.NetworkID == 0 || held.Count == 0 {
 		return fmt.Errorf("main hand is empty")
 	}
-
-	bl, ok := held.Item().(w.Block)
-	if !ok {
+	bl, known := a.HeldItem().Item().(w.Block)
+	if !known && held.BlockRuntimeID == 0 {
 		return fmt.Errorf("held item is not a block")
 	}
 
@@ -922,12 +922,19 @@ func (a *Actor) PlaceBlock(pos cube.Pos) error {
 		return fmt.Errorf("failed resolving support block")
 	}
 
-	if !a.inv.Spend(a.heldSlot) {
-		return fmt.Errorf("unable to spend item in the main hand")
+	if held.BlockRuntimeID != 0 {
+		a.world.SetBlockRuntimeID(pos, uint32(held.BlockRuntimeID), 0)
+	} else {
+		a.world.SetBlock(pos, bl)
 	}
-
-	a.world.SetBlock(pos, bl)
-	return a.UseItemOnBlock(supporter, supporter.Face(pos), mgl64.Vec3{})
+	if err := a.UseItemOnBlock(supporter, supporter.Face(pos), mgl64.Vec3{}); err != nil {
+		return err
+	}
+	// After the click, which has to carry the count the server still has.
+	if a.Gamemode() != packet.GameTypeCreative {
+		return a.inv.Spend(a.heldSlot)
+	}
+	return nil
 }
 
 // resolveBlockSupporter tries to find block position on which Actor can place block.

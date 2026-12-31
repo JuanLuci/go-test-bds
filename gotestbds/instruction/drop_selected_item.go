@@ -17,6 +17,6 @@ func (*DropSelectedItem) Name() string {
 // Run is the function that runs the instruction.
 func (*DropSelectedItem) Run(ctx context.Context, b *bot.Bot) error {
 	return execute(b, func(a *actor.Actor) error {
-		return a.Inventory().DropItem(a.HeldSlot(), a.HeldItem().Count())
+		return a.Inventory().DropItem(a.HeldSlot(), int(a.Inventory().RawStack(a.HeldSlot()).Count))
 	})
 }
