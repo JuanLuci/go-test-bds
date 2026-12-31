@@ -11,6 +11,9 @@ import (
 // from the StartGame definition. Bedrock's omitted mining component uses the
 // zero-second default. Explicitly indestructible or unsupported definitions are
 // declined rather than predicting a break that the client cannot model.
+//
+// The tools in item_specific_speeds are not matched: the item list does not have the
+// tags of vanilla items, and the server decides when the block is gone anyway.
 func BlockMiningDuration(entry protocol.BlockEntry) (time.Duration, bool) {
 	components, ok := asMap(entry.Properties["components"])
 	if entry.Properties["components"] != nil && !ok {
@@ -63,19 +66,18 @@ func miningComponentDuration(value any) (time.Duration, bool) {
 				return 0, false
 			}
 		}
-		if _, toolOverrides := component["item_specific_speeds"]; toolOverrides {
-			return 0, false
-		}
 		if seconds, explicit := component["seconds_to_destroy"]; explicit {
 			return miningSeconds(seconds)
 		}
 		if seconds, explicit := component["value"]; explicit {
 			return miningSeconds(seconds)
 		}
-		if len(component) == 0 || (len(component) == 1 && component["enabled"] != nil) {
-			return 0, true
+		for name := range component {
+			if name != "enabled" && name != "item_specific_speeds" {
+				return 0, false
+			}
 		}
-		return 0, false
+		return 0, true
 	}
 	return miningSeconds(value)
 }
