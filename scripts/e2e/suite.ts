@@ -401,14 +401,19 @@ export const protocolSuite: TestSuite = defineSuite({
         assert(!chest.getItem(5), "server emptied chest slot 5");
         await assertInSync("emptying a slot");
 
+        // BDS accepts this one, so the count has to come from its answer.
+        await move(9, main, inChest(0));
+        await assertInSync("asking for more than the slot holds");
+
         await assertThrows(
-          () => move(9, main, inChest(0)),
-          "moving more than the slot holds",
+          () => move(1, held, inChest(4)),
+          "moving a diamond onto emeralds",
         );
         await assertInSync("a rejected move");
 
-        await move(1, held, main);
-        assertEquals(items.getItem(10)?.amount, 2, "items merged in slot 10");
+        const before = chest.getItem(0)?.amount ?? 0;
+        await move(1, held, inChest(0));
+        assertEquals(chest.getItem(0)?.amount, before + 1, "merged items");
         await assertInSync("moving onto the same item");
       },
     },
