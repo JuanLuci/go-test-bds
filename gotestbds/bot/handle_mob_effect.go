@@ -29,7 +29,12 @@ func (*MobEffectHandler) Handle(p packet.Packet, b *Bot, a *actor.Actor) error {
 	case packet.MobEffectAdd, packet.MobEffectModify:
 		// The amplifier is 0 for the first level.
 		level := int(mobEffect.Amplifier) + 1
-		a.AddEffect(effect.New(eff, level, time.Duration(mobEffect.Duration)*time.Second))
+		if mobEffect.Duration < 0 {
+			a.AddEffect(effect.NewInfinite(eff, level))
+			return nil
+		}
+		// The duration is in ticks.
+		a.AddEffect(effect.New(eff, level, time.Duration(mobEffect.Duration)*time.Second/20))
 	case packet.MobEffectRemove:
 		a.RemoveEffect(eff)
 	}

@@ -76,3 +76,30 @@ func TestMobEffectLevels(t *testing.T) {
 		t.Errorf("level %d of jump boost, want 1", e.Level())
 	}
 }
+
+// TestMobEffectDuration: BDS 1.26.71.1 sends ticks, and -1 for an effect without an end.
+func TestMobEffectDuration(t *testing.T) {
+	a, _ := newRecordingActor(t)
+	for _, tc := range []struct {
+		ticks    int32
+		want     time.Duration
+		infinite bool
+	}{
+		{600, 30 * time.Second, false},
+		{1, 50 * time.Millisecond, false},
+		{-1, 0, true},
+	} {
+		if err := new(MobEffectHandler).Handle(&packet.MobEffect{
+			EntityRuntimeID: a.RuntimeID(),
+			Operation:       packet.MobEffectAdd,
+			EffectType:      packet.EffectSpeed,
+			Duration:        tc.ticks,
+		}, nil, a); err != nil {
+			t.Fatal(err)
+		}
+		e, _ := a.Effect(effect.Speed)
+		if e.Duration() != tc.want || e.Infinite() != tc.infinite {
+			t.Errorf("%d ticks: lasts %v, infinite %v, want %v, %v", tc.ticks, e.Duration(), e.Infinite(), tc.want, tc.infinite)
+		}
+	}
+}
