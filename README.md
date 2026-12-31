@@ -54,9 +54,10 @@ client.
    act at once without resolving each other's promises, and each instruction
    can time out on its own.
 6. **Assert both sides.** The Script API is what the server believes.
-   Observation instructions (`getState`, `getInventory`, `getForm`, `getBlock`,
-   `getNearbyEntities`, `getMessages`) return what the _client_ was told. A
-   desync the server cannot see is a failed test. That is the point.
+   Observation instructions (`getState`, `getInventory`, `getContainer`,
+   `getForm`, `getBlock`, `getNearbyEntities`, `getMessages`) return what the
+   _client_ was told. A desync the server cannot see is a failed test. That is
+   the point.
 7. **Clean up even when the test fails.** `ctx.track` runs in reverse on pass,
    fail, or timeout. Register the cleanup when you create the thing, or the
    first failure leaves entities behind and the next test fails for the wrong
@@ -133,6 +134,12 @@ await ctx.bot.clickThrough({
 });
 ```
 
+For a complete example, [`testdata/example-pack`](testdata/example-pack) is a
+small add-on with a chest, a furnace and a first-use form, and
+[`exampleSuite.ts`](scripts/e2e/exampleSuite.ts) tests it. The add-on has no test
+code: the suite is in another pack in the same world, uses the blocks as a player
+would, and counts the items on the server. CI runs both.
+
 `bot.closeForm()` dismisses whatever is open (action, modal, or custom).
 
 `bot.getForm()` and `bot.waitForForm()` return the menu or modal body in
@@ -202,6 +209,38 @@ Fire that from a script event:
 ```
 scriptevent yourns:run {"runId":"ci-123"}
 ```
+
+### One environment per agent
+
+Two test runs cannot share a server: they would overwrite each other's world and
+logs. `env` gives each one its own BDS, fresh world and bot, on ports it picks
+itself, and returns once the server has seen the bot join:
+
+```bash
+go build -o bin/gotestbds .
+bin/gotestbds env up --name agent-1 --pack ./my_addon.mcaddon
+bin/gotestbds env exec --name agent-1 "scriptevent yourns:run {}"
+bin/gotestbds env list
+bin/gotestbds env down --name agent-1
+```
+
+`up` prints JSON with the ports, the log paths and `controlAddress`, the base URL
+of the instruction API described above. `exec` types one line into the server
+console; the answer appears in `logs.bds`. `down` stops only what that
+environment started and deletes its folder, or keeps the world and logs with
+`--keep`.
+
+- `--pack` takes a pack folder, a folder of packs, or a `.mcpack`, `.mcaddon` or
+  `.zip`. The files are copied, so run `down` and `up` again after a change.
+- `--property key=value` sets anything else in `server.properties`. Defaults are
+  creative, peaceful and a view distance of 4.
+- BDS is downloaded from Mojang once, under the
+  [Minecraft EULA](https://www.minecraft.net/eula), and shared. The version is
+  pinned; `--bds-version latest` or `--bds-dir <folder>` picks another.
+- Everything lives below `--root`, `GOTESTBDS_ENV_ROOT` or your user cache.
+
+Works on Linux and Windows. On Windows the bot dials the machine's own network
+address, because joining a local BDS through `127.0.0.1` does not work there yet.
 
 ### What you can ask the bot to do
 

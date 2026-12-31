@@ -24,6 +24,7 @@ import (
 	"github.com/smell-of-curry/go-test-bds/gotestbds/actor"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/assets"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/control"
+	"github.com/smell-of-curry/go-test-bds/gotestbds/env"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/skinfile"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/viewer"
 )
@@ -34,6 +35,12 @@ import (
 var botIdentityNamespace = uuid.MustParse("6f1c2a94-3d8f-4f2b-9f2c-1a5b7d9e0c31")
 
 func main() {
+	// `env` manages servers and bots instead of being a bot, so it must not
+	// read or create a config.toml.
+	if len(os.Args) > 1 && os.Args[1] == "env" {
+		os.Exit(env.Main(os.Args[2:], os.Stdout, os.Stderr))
+	}
+
 	exitCode := 0
 	defer func() {
 		if exitCode != 0 {

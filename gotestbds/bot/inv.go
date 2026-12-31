@@ -72,13 +72,14 @@ func (b *Bot) WriteInventoryAction(action protocol.StackRequestAction, changes *
 		},
 	}})
 	if err != nil {
-		b.settleItemStackRequest(request.id, fmt.Errorf("error sending item stack request %d: %w", request.id, err))
+		b.settleItemStackRequest(request.id, nil, fmt.Errorf("error sending item stack request %d: %w", request.id, err))
 	}
 }
 
-// settleItemStackRequest resolves a pending request, undoing its local changes
-// when err is not nil. An ID that is not pending is ignored.
-func (b *Bot) settleItemStackRequest(id int32, err error) {
+// settleItemStackRequest resolves a pending request. Its local changes take the
+// counts and stack IDs in containers, or are undone when err is not nil. An ID
+// that is not pending is ignored.
+func (b *Bot) settleItemStackRequest(id int32, containers []protocol.StackResponseContainerInfo, err error) {
 	request, ok := b.pendingItemStackRequests[id]
 	if !ok {
 		return
@@ -86,6 +87,8 @@ func (b *Bot) settleItemStackRequest(id int32, err error) {
 	delete(b.pendingItemStackRequests, id)
 	if err != nil {
 		request.changes.Revert()
+	} else {
+		request.changes.Accept(containers)
 	}
 	request.result <- err
 }

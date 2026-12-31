@@ -11,7 +11,7 @@ import (
 // GetInventory returns the bot's inventory contents.
 //
 // The answer is the client-side mirror: what the server has actually sent this
-// bot. BDS does not push inventory writes a script makes through the Script API
+// bot, with the bot's own moves applied. BDS does not push inventory writes a script makes through the Script API
 // (Container.setItem/addItem/swapItems, EntityEquippable.setEquipment) to the
 // client at all — only a real inventory transaction, such as the /give and
 // /replaceitem commands or a player-driven move, resyncs the window. Tests that
@@ -31,7 +31,7 @@ func (g *GetInventory) Run(_ context.Context, b *bot.Bot) error {
 	return execute(b, func(a *actor.Actor) error {
 		out := map[string]any{
 			"heldSlot": a.HeldSlot(),
-			"items":    collectInventoryItems(a),
+			"items":    collectInventoryItems(a, a.Inventory()),
 		}
 		if off, ok := offhandItem(a); ok {
 			out["offhand"] = off
@@ -49,8 +49,8 @@ func (g *GetInventory) Data() any {
 	return g.result
 }
 
-func collectInventoryItems(a *actor.Actor) []inventoryItemJSON {
-	inv := a.Inventory()
+// collectInventoryItems lists the filled slots of an inventory.
+func collectInventoryItems(a *actor.Actor, inv *inventory.Handle) []inventoryItemJSON {
 	items := make([]inventoryItemJSON, 0, inv.Size())
 	for slot := range inv.Size() {
 		if it, ok := slotToInventoryItem(a, inv, slot, slot); ok {

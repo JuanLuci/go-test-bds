@@ -75,6 +75,7 @@ export {
 } from "./wait";
 export type {
   BlockAtPosition,
+  BotContainer,
   BotInventory,
   BotItemStack,
   BotState,

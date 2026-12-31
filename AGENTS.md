@@ -59,6 +59,15 @@
   untouched. `{ sync: false }` reads the stale copy on purpose. This is the
   long-standing Script API sync bug (MicrosoftDocs/minecraft-creator#594),
   closed upstream but still live for these paths on 1.26.34.
+- A custom block with a `minecraft:block_entity` container opens as container
+  type 37, not as a chest, and takes `ContainerLevelEntity` in stack requests.
+  Unlike the player inventory, BDS does push Script API writes to a block's
+  container to a client that has it open.
+- `Bot.rejoin` comes back as a **different player**: BDS identifies an offline
+  client by `SelfSignedID`, which is random on every dial, so tags, inventory and
+  spawn position do not carry over. For its first moments the bot also believes it
+  is at y=32769, where an early `lookAt` aims straight down; wait until `getState`
+  agrees with the server before acting.
 - A `MovePlayer` handler is what applies server-side teleports (`Player.teleport`,
   `/tp`, portals). Physics is also frozen while the bot's own chunk is missing —
   simulating against an absent world reads it as air and walks the bot out
@@ -162,3 +171,12 @@
   run end (`ECONNREFUSED`). When the hub serves the built app, hand `AppDir` to
   `http.FileServer`: a root handler that 404s anything but `/` never serves
   `/assets/*`, and a blank page reads as a stream failure.
+- `gotestbds env` (package `gotestbds/env`) runs one BDS, world and bot per name
+  under a detached supervisor process, which holds the server's stdin because BDS
+  must never see the end of its input. Every server also binds 19132/19133 while
+  `enable-lan-visibility` is on, whatever `server-port` says, so a second server
+  on the machine needs it off. Processes are recorded with their start time and
+  never matched by id alone. Children die with the supervisor (parent-death
+  signal on Linux, a kill-on-close job on Windows). Only files BDS never writes
+  may be hard-linked from the shared download, and on Windows not the executable:
+  no link to a running program can be deleted there.

@@ -203,13 +203,15 @@ jobs:
           set_prop tick-distance 4
           set_prop max-threads 2
           set_prop level-name e2e
+          # Still a new world every run, but one that a failure can be repeated in.
+          set_prop level-seed "${GITHUB_RUN_ID}${GITHUB_RUN_ATTEMPT}"
           set_prop gamemode creative
           set_prop difficulty peaceful
           set_prop default-player-permission-level member
           set_prop content-log-file-enabled true
           set_prop content-log-console-output-enabled true
           set_prop script-debugger-enabled false
-          grep -E '^(online-mode|allow-list|server-port|level-name|view-distance)=' "$PROP"
+          grep -E '^(online-mode|allow-list|server-port|level-name|level-seed|view-distance)=' "$PROP"
 
       - name: Run e2e against live BDS
         run: |
@@ -289,12 +291,15 @@ jobs:
           # --- patch experiments ---
           go run ./cmd/enable-experiments bds/worlds/e2e/level.dat
 
-          # --- install fixture pack ---
+          # --- install fixture pack and the example add-on it tests ---
           WORLD=bds/worlds/e2e
           mkdir -p "$WORLD/behavior_packs/gotestbds_e2e/scripts"
           cp testdata/e2e-pack/manifest.json "$WORLD/behavior_packs/gotestbds_e2e/"
           cp testdata/e2e-pack/scripts/main.js "$WORLD/behavior_packs/gotestbds_e2e/scripts/"
-          cp testdata/e2e-pack/world_behavior_packs.json "$WORLD/"
+          cp -r testdata/example-pack "$WORLD/behavior_packs/gotestbds_example"
+          jq -s 'map({pack_id: .header.uuid, version: .header.version})' \
+            testdata/e2e-pack/manifest.json testdata/example-pack/manifest.json \
+            > "$WORLD/world_behavior_packs.json"
           mkdir -p bds/behavior_packs/gotestbds_e2e/scripts
           cp testdata/e2e-pack/manifest.json bds/behavior_packs/gotestbds_e2e/
           cp testdata/e2e-pack/scripts/main.js bds/behavior_packs/gotestbds_e2e/scripts/
@@ -346,10 +351,10 @@ jobs:
           sleep 3
           kill -0 "$(cat capture.pid)" 2>/dev/null || echo "::warning::capture harness did not start"
 
-          echo "scriptevent gotestbds:run {\"runId\":\"${RUN_ID}\",\"bots\":1}" > bds/bds.in
+          echo "scriptevent gotestbds:run {\"runId\":\"${RUN_ID}\",\"bots\":1,\"suites\":[\"protocol\",\"example\"]}" > bds/bds.in
 
           RESULT=""
-          for i in $(seq 1 180); do
+          for i in $(seq 1 300); do
             if grep -q 'GOTESTBDS_E2E_RESULT:' bds.log 2>/dev/null; then
               RESULT=$(grep 'GOTESTBDS_E2E_RESULT:' bds.log | tail -n 1)
               break
@@ -397,4 +402,73 @@ jobs:
         with:
           name: e2e-viewer-artefacts
           path: artefacts
+          retention-days: 14
+
+  # Four environments at once, each with its own server, world and bot, driven
+  # through the command an agent would use.
+  environments:
+    name: Environments (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Bundle e2e fixture pack
+        run: |
+          npm ci
+          npm run build:e2e-pack
+
+      - name: Build bot binary
+        run: go build -o "bin/gotestbds$(go env GOEXE)" ./
+
+      - name: Unit tests
+        run: go test -count=1 ./gotestbds/env
+
+      - name: Four environments against live BDS
+        run: |
+          # Git Bash paths such as /d/a mean nothing to a Windows program.
+          root=$PWD
+          if [ "$RUNNER_OS" = Windows ]; then root=$(cygpath -m "$PWD"); fi
+          export GOTESTBDS_LIVE_BINARY="$root/bin/gotestbds$(go env GOEXE)"
+          export GOTESTBDS_LIVE_PACK="$root/testdata/e2e-pack"
+          export GOTESTBDS_LIVE_LOGS="$root/env-logs"
+          go test -count=1 -v -timeout 15m -run '^TestLiveFourEnvironments$' ./gotestbds/env
+
+      - name: Nothing is left running
+        if: always()
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            left=$(tasklist | grep -iE 'bedrock_server|gotestbds' || true)
+          else
+            left=$(pgrep -a 'bedrock_server|gotestbds' || true)
+          fi
+          echo "left: ${left:-nothing}"
+          test -z "$left"
+
+      - name: Upload environment logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: environment-logs-${{ matrix.os }}
+          path: env-logs
+          if-no-files-found: warn
           retention-days: 14
