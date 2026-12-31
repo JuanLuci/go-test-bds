@@ -9,6 +9,7 @@ import (
 type State struct {
 	sneaking, sprinting, swimming, crawling, gliding, immobile, usingItem, hasCollision bool
 	nameTag                                                                             string
+	interactText                                                                        string
 	box                                                                                 cube.BBox
 
 	// Numeric metadata props decoded alongside the flags. The viewer streams
@@ -39,6 +40,13 @@ func (s *State) Swing() uint32 {
 // NoteSwing records one arm swing (packet.Animate ActionSwingArm).
 func (s *State) NoteSwing() {
 	s.swingSeq++
+}
+
+// InteractText returns the text of the button that interacts with the entity the
+// player looks at. The server sets it on the player and leaves it empty if there
+// is nothing to do.
+func (s *State) InteractText() string {
+	return s.interactText
 }
 
 // Sneaking ...
@@ -181,6 +189,9 @@ func (s *State) Decode(meta protocol.EntityMetadata) {
 	nameTag, ok := meta[protocol.EntityDataKeyName]
 	if ok {
 		s.nameTag = nameTag.(string)
+	}
+	if text, ok := meta[protocol.EntityDataKeyInteractText].(string); ok {
+		s.interactText = text
 	}
 	s.box = box(meta)
 
