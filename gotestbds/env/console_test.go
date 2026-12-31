@@ -111,7 +111,16 @@ func TestReadLogPages(t *testing.T) {
 // them is gone.
 func TestInstructWithoutABot(t *testing.T) {
 	s := newSandbox(t)
-	s.mustUp(t, "alone")
+	if info := s.mustUp(t, "alone"); info.BotStatus != BotOnline {
+		t.Errorf("after up the bot is %q", info.BotStatus)
+	}
+	if _, err := s.Instruct(t.Context(), "alone", "rejoin", nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Instruct(t.Context(), "alone", "getState", nil, 0); err == nil || !strings.Contains(err.Error(), "joining again") {
+		t.Errorf("while the bot joins: %v", err)
+	}
+	requireBotStatus(t, s, BotConnecting)
 	if _, err := s.Instruct(t.Context(), "alone", "disconnect", nil, 0); err == nil {
 		t.Fatal("the fake bot survived disconnect")
 	}
@@ -128,6 +137,15 @@ func TestInstructWithoutABot(t *testing.T) {
 	}
 	if _, err := s.Exec(t.Context(), "alone", "say still here"); err != nil {
 		t.Error(err)
+	}
+	requireBotStatus(t, s, BotLost)
+}
+
+func requireBotStatus(t *testing.T, s sandbox, want BotStatus) {
+	t.Helper()
+	list, err := s.List()
+	if err != nil || len(list) != 1 || list[0].BotStatus != want {
+		t.Errorf("want one environment with a bot that is %s, got %+v, %v", want, list, err)
 	}
 }
 

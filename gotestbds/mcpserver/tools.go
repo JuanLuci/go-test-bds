@@ -102,13 +102,14 @@ type environment struct {
 	Error      string     `json:"error,omitempty"`
 	BDSVersion string     `json:"bdsVersion"`
 	Bot        string     `json:"bot"`
-	BotRunning bool       `json:"botRunning"`
-	World      string     `json:"world"`
-	Log        string     `json:"log"`
+	// BotStatus is online, connecting or lost. Only an online bot takes actions.
+	BotStatus env.BotStatus `json:"botStatus"`
+	World     string        `json:"world"`
+	Log       string        `json:"log"`
 }
 
 func describe(i env.Info) environment {
-	return environment{i.Name, i.Status, i.Error, i.BDSVersion, i.Bot, i.BotRunning, i.World, i.Logs.BDS}
+	return environment{i.Name, i.Status, i.Error, i.BDSVersion, i.Bot, i.BotStatus, i.World, i.Logs.BDS}
 }
 
 type object = map[string]any

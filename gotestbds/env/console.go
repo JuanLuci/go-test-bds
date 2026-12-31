@@ -196,9 +196,12 @@ func (m *Manager) Instruct(ctx context.Context, name, action string, params any,
 		return nil, err
 	}
 	address := s.Info.ControlAddress + "/bots/" + url.PathEscape(s.Info.Bot) + "/instruction"
-	_, raw, err := post(ctx, address, os.Getenv("GOTESTBDS_CONTROL_TOKEN"), body)
+	code, raw, err := post(ctx, address, os.Getenv("GOTESTBDS_CONTROL_TOKEN"), body)
 	if err != nil {
 		return nil, fmt.Errorf("the bot does not answer: %w", err)
+	}
+	if code == http.StatusNotFound || code == http.StatusConflict {
+		return nil, fmt.Errorf("%s: the bot is not on the server: it is joining again, or about to give up", action)
 	}
 	var answer struct {
 		Status  string          `json:"status"`
@@ -241,7 +244,11 @@ func instructionBody(action string, params any, timeout time.Duration) (string, 
 
 // post sends body to one of the environment's own loopback addresses.
 func post(ctx context.Context, address, token, body string) (status int, answer []byte, err error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, strings.NewReader(body))
+	return request(ctx, http.MethodPost, address, token, body)
+}
+
+func request(ctx context.Context, method, address, token, body string) (status int, answer []byte, err error) {
+	req, err := http.NewRequestWithContext(ctx, method, address, strings.NewReader(body))
 	if err != nil {
 		return 0, nil, err
 	}

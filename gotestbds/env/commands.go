@@ -215,7 +215,12 @@ func waitRunning(ctx context.Context, dir string, supervisor process) (Info, err
 		}
 		switch {
 		case s.Info.Status == StatusRunning:
-			return s.live(), nil
+			info := s.live()
+			info.BotStatus = s.botStatus(info)
+			if info.BotStatus != BotConnecting {
+				return info, nil
+			}
+			// The server saw the bot a moment before it takes instructions.
 		case s.Info.Status == StatusStopped && s.Info.Error != "":
 			return Info{}, errors.New(s.Info.Error)
 		case s.Info.Status == StatusStopped:
