@@ -50,6 +50,15 @@
   untouched. `{ sync: false }` reads the stale copy on purpose. This is the
   long-standing Script API sync bug (MicrosoftDocs/minecraft-creator#594),
   closed upstream but still live for these paths on 1.26.34.
+- A custom block with a `minecraft:block_entity` container opens as container
+  type 37, not as a chest, and takes `ContainerLevelEntity` in stack requests.
+  Unlike the player inventory, BDS does push Script API writes to a block's
+  container to a client that has it open.
+- `Bot.rejoin` comes back as a **different player**: BDS identifies an offline
+  client by `SelfSignedID`, which is random on every dial, so tags, inventory and
+  spawn position do not carry over. For its first moments the bot also believes it
+  is at y=32769, where an early `lookAt` aims straight down; wait until `getState`
+  agrees with the server before acting.
 - A `MovePlayer` handler is what applies server-side teleports (`Player.teleport`,
   `/tp`, portals). Physics is also frozen while the bot's own chunk is missing —
   simulating against an absent world reads it as air and walks the bot out
