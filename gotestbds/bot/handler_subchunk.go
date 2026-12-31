@@ -13,7 +13,6 @@ import (
 	"github.com/smell-of-curry/go-test-bds/gotestbds/actor"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/internal"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/util"
-	"github.com/smell-of-curry/go-test-bds/gotestbds/world"
 )
 
 // SubChunkHandler updates subchunk it the Actor's world.
@@ -52,7 +51,7 @@ func (*SubChunkHandler) Handle(p packet.Packet, b *Bot, a *actor.Actor) error {
 
 		c, ok := a.World().Chunk(chunkPos)
 		if !ok {
-			c = world.NewColumn(chunk.New(blockRegistry, dim.Range()), nil)
+			c = a.World().NewColumn(chunk.New(a.World().ChunkRegistry(), dim.Range()), nil)
 			a.World().AddChunk(chunkPos, c)
 		}
 
@@ -86,7 +85,7 @@ func (*SubChunkHandler) Handle(p packet.Packet, b *Bot, a *actor.Actor) error {
 		if buf.Len() != 0 {
 			blockEntity, err := decodeBlockEntities(buf)
 			if err == nil {
-				maps.Copy(c.BlockEntities, world.NewColumn(c.Chunk, blockEntity).BlockEntities)
+				maps.Copy(c.BlockEntities, a.World().NewColumn(c.Chunk, blockEntity).BlockEntities)
 			}
 		}
 		c.Sub()[index] = decodedSC

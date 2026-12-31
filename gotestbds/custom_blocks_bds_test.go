@@ -200,9 +200,10 @@ func blockCells() []blockCell {
 	add(ns+"mixed", map[string][]any{
 		ns + "lit": bools, "minecraft:cardinal_direction": cardinal, "minecraft:vertical_half": half,
 	})
-	for _, name := range []string{"stone", "gold_block", "diamond_block", "glass", "bedrock", "obsidian", "bookshelf", "snow_bricks"} {
+	for _, name := range []string{"stone", "gold_block", "diamond_block", "glass", "obsidian", "bookshelf", "snow_bricks"} {
 		add("minecraft:"+name, nil)
 	}
+	add("minecraft:bedrock", map[string][]any{"infiniburn_bit": bools})
 	add("minecraft:hay_block", map[string][]any{"pillar_axis": {"x", "y", "z"}, "deprecated": {0}})
 	return cells
 }
@@ -396,7 +397,7 @@ func writeCapture(t *testing.T, fleet *Fleet, name, version string, hashed bool,
 	}
 	type definition struct {
 		Name string `json:"name"`
-		NBT  string `json:"nbt"`
+		NBT  string `json:"nbt,omitempty"`
 	}
 	capture := struct {
 		Version string       `json:"version"`
@@ -413,13 +414,19 @@ func writeCapture(t *testing.T, fleet *Fleet, name, version string, hashed bool,
 		}
 	})
 	for _, entry := range b.Conn().GameData().CustomBlocks {
+		// The server also lists data-driven vanilla blocks. Their names are
+		// enough: the definitions are Mojang's.
+		if strings.HasPrefix(entry.Name, "minecraft:") {
+			capture.Blocks = append(capture.Blocks, definition{Name: entry.Name})
+			continue
+		}
 		data, err := nbt.MarshalEncoding(entry.Properties, nbt.LittleEndian)
 		if err != nil {
 			t.Fatal(err)
 		}
 		capture.Blocks = append(capture.Blocks, definition{entry.Name, base64.StdEncoding.EncodeToString(data)})
 	}
-	data, err := json.Marshal(capture)
+	data, err := json.MarshalIndent(capture, "", " ")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -39,58 +39,72 @@ func NewBlockStateRegistry(entries []protocol.BlockEntry) *BlockStateRegistry {
 	r := &BlockStateRegistry{states: make(map[uint32]BlockState), ambiguous: make(map[uint32]struct{})}
 	remaining := maxCustomBlockStates
 	for _, entry := range entries {
-		if remaining == 0 {
-			break
-		}
-		if entry.Name == "" {
+		states, ok := BlockStates(entry)
+		if !ok || len(states) > remaining {
 			continue
 		}
-		properties, valid, _, _ := decodeBlockStateProperties(entry.Properties)
-		if !valid {
-			continue
-		}
-		count := 1
-		for _, property := range properties {
-			if len(property.Enum) == 0 || count > maxCustomBlockPermutations/len(property.Enum) {
-				count = 0
-				break
+		remaining -= len(states)
+		for _, state := range states {
+			hash, ok := blockStateNetworkHash(state.Name, state.Properties)
+			if !ok {
+				continue
 			}
-			count *= len(property.Enum)
-		}
-		if count == 0 || count > remaining {
-			continue
-		}
-		remaining -= count
-		state := make(map[string]any, len(properties))
-		var expand func(int)
-		expand = func(index int) {
-			if index == len(properties) {
-				hash, ok := blockStateNetworkHash(entry.Name, state)
-				if !ok {
-					return
-				}
-				if _, ambiguous := r.ambiguous[hash]; ambiguous {
-					return
-				}
-				if old, exists := r.states[hash]; exists {
-					if old.Name != entry.Name || !reflect.DeepEqual(old.Properties, state) {
-						delete(r.states, hash)
-						r.ambiguous[hash] = struct{}{}
-					}
-					return
-				}
-				r.states[hash] = BlockState{Name: entry.Name, Properties: maps.Clone(state)}
-				return
+			if _, ambiguous := r.ambiguous[hash]; ambiguous {
+				continue
 			}
-			property := properties[index]
-			for _, value := range property.Enum {
-				state[property.Name] = value
-				expand(index + 1)
+			if old, exists := r.states[hash]; exists {
+				if old.Name != state.Name || !reflect.DeepEqual(old.Properties, state.Properties) {
+					delete(r.states, hash)
+					r.ambiguous[hash] = struct{}{}
+				}
+				continue
 			}
+			r.states[hash] = state
 		}
-		expand(0)
 	}
 	return r
+}
+
+// BlockStates lists every permutation of a received block definition in the
+// order the server numbers them: the first state changes fastest.
+//
+// @param entry The StartGame definition.
+// @returns the permutations, and false when the definition names a state whose
+// values are not known, so that neither the list nor its length can be trusted.
+func BlockStates(entry protocol.BlockEntry) ([]BlockState, bool) {
+	if entry.Name == "" {
+		return nil, false
+	}
+	properties, valid, _, _ := decodeBlockStateProperties(entry.Properties)
+	if !valid {
+		return nil, false
+	}
+	count := 1
+	for _, property := range properties {
+		if len(property.Enum) == 0 || count > maxCustomBlockPermutations/len(property.Enum) {
+			return nil, false
+		}
+		count *= len(property.Enum)
+	}
+	states := make([]BlockState, count)
+	for i := range states {
+		state, index := make(map[string]any, len(properties)), i
+		for _, property := range properties {
+			state[property.Name] = stateValue(property.Enum[index%len(property.Enum)])
+			index /= len(property.Enum)
+		}
+		states[i] = BlockState{Name: entry.Name, Properties: state}
+	}
+	return states, true
+}
+
+// stateValue turns a byte tag into the boolean it stands for: Bedrock states
+// are booleans, integers or strings, and NBT has no boolean of its own.
+func stateValue(value any) any {
+	if b, ok := value.(uint8); ok && b <= 1 {
+		return b == 1
+	}
+	return value
 }
 
 // Lookup returns an exact state when the hash is unique among received custom
@@ -113,10 +127,49 @@ func (r *BlockStateRegistry) Count() int {
 	return len(r.states)
 }
 
-// decodeBlockStateProperties projects the enum declarations from the wire.
-// Some engine-managed state traits are described separately from explicit
-// properties. Use their standardized domains only when their state is
-// explicitly named by a received trait or n-way geometry rotation reference.
+// blockTrait is a state the engine adds through a trait. The wire names the
+// trait and which of its states are on, never the values.
+type blockTrait struct {
+	trait   string
+	enabled []string // keys of enabled_states that turn the state on
+	state   string
+	values  []any
+}
+
+// blockTraits is in the order the engine numbers permutations: a state listed
+// earlier changes faster, and all of them change faster than the block's own
+// states. Both orders were read off a server running with
+// block-network-ids-are-hashes=false; see testdata/custom-blocks-capture.
+var blockTraits = []blockTrait{
+	{"minecraft:connection", nil, "minecraft:connection_north", []any{false, true}},
+	{"minecraft:connection", nil, "minecraft:connection_east", []any{false, true}},
+	{"minecraft:connection", nil, "minecraft:connection_south", []any{false, true}},
+	{"minecraft:connection", nil, "minecraft:connection_west", []any{false, true}},
+	{"minecraft:multi_block", []string{"multi_block"}, "minecraft:multi_block_part", nil}, // values from part_count
+	{"minecraft:placement_position", []string{"block_face"}, "minecraft:block_face", faceValues},
+	{"minecraft:placement_position", []string{"vertical_half"}, "minecraft:vertical_half", []any{"bottom", "top"}},
+	{"minecraft:placement_direction", []string{"cardinal_direction", "corner_and_cardinal_direction"}, "minecraft:cardinal_direction", []any{"south", "west", "north", "east"}},
+	{"minecraft:placement_direction", []string{"corner_and_cardinal_direction"}, "minecraft:corner", []any{"none", "inner_left", "inner_right", "outer_left", "outer_right"}},
+	{"minecraft:placement_direction", []string{"facing_direction"}, "minecraft:facing_direction", faceValues},
+	{"minecraft:placement_direction", []string{"sixteen_way_rotation"}, "minecraft:sixteen_way_rotation", intValues(16)},
+}
+
+var faceValues = []any{"down", "up", "north", "south", "west", "east"}
+
+func intValues(n int) []any {
+	values := make([]any, n)
+	for i := range values {
+		values[i] = int32(i)
+	}
+	return values
+}
+
+// decodeBlockStateProperties projects the states a definition declares, in the
+// order the server numbers permutations: engine-managed states from the traits
+// list first, then the block's own properties as listed.
+//
+// valid is false when the definition is malformed or uses a trait whose states
+// are unknown here. The properties that could be read are still returned then.
 func decodeBlockStateProperties(root map[string]any) (properties []BlockProperty, valid bool, fields, traitNames []string) {
 	for key := range root {
 		lower := strings.ToLower(key)
@@ -125,7 +178,9 @@ func decodeBlockStateProperties(root map[string]any) (properties []BlockProperty
 		}
 	}
 	slices.Sort(fields)
-	props := map[string][]any{}
+
+	var declared []BlockProperty
+	seen := map[string]bool{}
 	if raw, exists := root["properties"]; exists {
 		list, ok := valueSlice(raw)
 		if !ok {
@@ -138,7 +193,7 @@ func decodeBlockStateProperties(root map[string]any) (properties []BlockProperty
 			}
 			name, ok := mapString(property, "name")
 			values, hasValues := valueSlice(property["enum"])
-			if !ok || name == "" || !hasValues || len(values) == 0 || props[name] != nil {
+			if !ok || name == "" || !hasValues || len(values) == 0 || seen[name] {
 				return nil, false, fields, nil
 			}
 			for _, value := range values {
@@ -146,48 +201,88 @@ func decodeBlockStateProperties(root map[string]any) (properties []BlockProperty
 					return nil, false, fields, nil
 				}
 			}
-			props[name] = values
+			seen[name] = true
+			declared = append(declared, BlockProperty{Name: name, Enum: values})
 		}
 	}
-	traits := map[string]struct{}{}
-	addTrait := func(name string) {
-		if values := standardTraitValues(name); len(values) > 0 {
-			traits[name] = struct{}{}
-			if props[name] == nil {
-				props[name] = values
+
+	managed, valid := decodeBlockTraits(root)
+	for _, trait := range blockTraits {
+		values, on := managed[trait.state]
+		if !on {
+			continue
+		}
+		traitNames = append(traitNames, trait.state)
+		if !seen[trait.state] {
+			properties = append(properties, BlockProperty{Name: trait.state, Enum: values})
+		}
+	}
+	slices.Sort(traitNames)
+	return append(properties, declared...), valid, fields, traitNames
+}
+
+// decodeBlockTraits reads the traits list, whose elements look like
+// {name: "minecraft:placement_direction", enabled_states: {cardinal_direction: 1b, …}, …}.
+//
+// @returns the values of each state a trait turned on, and false when a trait
+// is not one of blockTraits.
+func decodeBlockTraits(root map[string]any) (managed map[string][]any, valid bool) {
+	managed, valid = map[string][]any{}, true
+	list, _ := mapSlice(root, "traits")
+	for _, raw := range list {
+		definition, ok := asMap(raw)
+		if !ok {
+			return managed, false
+		}
+		name, _ := mapString(definition, "name")
+		flags, _ := asMap(definition["enabled_states"])
+		known := map[string]bool{}
+		for _, trait := range blockTraits {
+			if trait.trait != name {
+				continue
 			}
-		}
-	}
-	// The definition may use a dedicated traits compound or the named trait
-	// component. Never add a trait based on the block's identifier or geometry
-	// filename: it must name the actual state on the wire.
-	for _, container := range []map[string]any{root, nestedMap(root, "description"), nestedMap(root, "components")} {
-		for _, candidate := range []map[string]any{container, nestedMap(container, "traits"), nestedMap(container, "minecraft:traits")} {
-			for _, trait := range []string{"minecraft:placement_direction", "minecraft:placement_position"} {
-				if definition, ok := asMap(candidate[trait]); ok {
-					if names, ok := valueSlice(definition["enabled_states"]); ok {
-						for _, name := range names {
-							if state, ok := name.(string); ok {
-								addTrait(state)
-							}
-						}
-					}
+			known[name] = true
+			// minecraft:connection carries a number instead of flags: its four
+			// states come together.
+			on := len(trait.enabled) == 0 && definition["enabled_states"] != nil
+			for _, flag := range trait.enabled {
+				known[flag] = true
+				if stateValue(flags[flag]) == true {
+					on = true
 				}
 			}
+			if !on {
+				continue
+			}
+			values := trait.values
+			if values == nil {
+				parts, ok := definition["part_count"].(uint8)
+				if !ok || parts == 0 {
+					return managed, false
+				}
+				values = intValues(int(parts))
+			}
+			managed[trait.state] = values
 		}
+		for flag := range flags {
+			if stateValue(flags[flag]) == true && !known[flag] {
+				valid = false
+			}
+		}
+		valid = valid && known[name]
 	}
-	geometry := nestedMap(nestedMap(root, "components"), "minecraft:geometry")
-	rotation := nestedMap(geometry, "n_way_visual_rotation")
+	// A rotating geometry names the state it follows, which is declared by the
+	// trait but may also stand alone. Never infer one from a block's name.
+	rotation := nestedMap(nestedMap(nestedMap(root, "components"), "minecraft:geometry"), "n_way_visual_rotation")
 	for _, axis := range []string{"x", "y", "z"} {
-		if state, ok := rotation[axis].(string); ok {
-			addTrait(state)
+		state, _ := rotation[axis].(string)
+		for _, trait := range blockTraits {
+			if trait.state == state && trait.values != nil && managed[state] == nil {
+				managed[state] = trait.values
+			}
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(props)) {
-		properties = append(properties, BlockProperty{Name: name, Enum: props[name]})
-	}
-	traitNames = slices.Sorted(maps.Keys(traits))
-	return properties, true, fields, traitNames
+	return managed, valid
 }
 
 func nestedMap(root map[string]any, key string) map[string]any {
@@ -213,25 +308,6 @@ func valueSlice(value any) ([]any, bool) {
 		out[i] = r.Index(i).Interface()
 	}
 	return out, true
-}
-
-func standardTraitValues(name string) []any {
-	switch name {
-	case "minecraft:sixteen_way_rotation":
-		values := make([]any, 16)
-		for i := range values {
-			values[i] = int32(i)
-		}
-		return values
-	case "minecraft:cardinal_direction":
-		return []any{"north", "south", "east", "west"}
-	case "minecraft:facing_direction", "minecraft:block_face":
-		return []any{"down", "up", "north", "south", "west", "east"}
-	case "minecraft:vertical_half":
-		return []any{"bottom", "top"}
-	default:
-		return nil
-	}
 }
 
 func validStateValue(value any) bool {

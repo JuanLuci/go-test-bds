@@ -35,10 +35,14 @@ type World struct {
 
 	// hashedIDs mirrors the server's UseBlockNetworkIDHashes game data flag.
 	hashedIDs bool
-	// Custom permutation definitions are retained per connection and decoded
-	// on the first block observation; ordinary physics remains vanilla/solid.
+	// Custom permutation definitions are retained per connection. Ordinary
+	// physics remains vanilla/solid.
 	customDefinitions []protocol.BlockEntry
-	customStates      *wire.BlockStateRegistry
+	// customStates resolves hashed IDs, decoded on the first block observation.
+	customStates *wire.BlockStateRegistry
+	// palette resolves IDs that are not hashed. It is nil when no custom block
+	// is present, in which case they are local runtime IDs already.
+	palette *blockPalette
 }
 
 // NewWorld creates a world holding the blocks and entities a bot knows about.
@@ -311,6 +315,10 @@ func (w *World) block(pos cube.Pos, layer uint8) world.Block {
 // @param rid The ID read out of a chunk or block update.
 // @returns the local runtime ID, or the input unchanged when it is already one.
 func (w *World) decodeRuntimeID(rid uint32) uint32 {
+	if w.palette != nil {
+		local, _, _ := w.palette.lookup(rid)
+		return local
+	}
 	if !w.hashedIDs {
 		return rid
 	}
@@ -334,49 +342,71 @@ func (w *World) DecodeNetworkRuntimeID(rid uint32) uint32 {
 
 // SetCustomBlockDefinitions stores the StartGame custom palette for this world.
 // It must be called on the bot goroutine before block observations begin.
+//
+// BDS lists its own data-driven blocks next to those of behavior packs. The
+// ones the local registry has are left to it.
 func (w *World) SetCustomBlockDefinitions(entries []protocol.BlockEntry) {
-	w.customDefinitions = entries
-	w.customStates = nil
+	vanilla := vanillaNames().names
+	w.customDefinitions, w.customStates, w.palette = nil, nil, nil
+	for _, entry := range entries {
+		if _, known := vanilla[entry.Name]; !known {
+			w.customDefinitions = append(w.customDefinitions, entry)
+		}
+	}
+	if !w.hashedIDs && len(w.customDefinitions) != 0 {
+		w.palette = newBlockPalette(w.customDefinitions)
+	}
 }
 
 // UsesHashedRuntimeIDs reports the actual StartGame network ID mode.
 func (w *World) UsesHashedRuntimeIDs() bool { return w.hashedIDs }
 
-// CustomStateCount reports the number of unique custom permutation hashes
-// reconstructed from the connection's received definitions.
+// CustomStateCount reports the number of custom permutations reconstructed from the connection's received definitions.
 func (w *World) CustomStateCount() int {
+	if w.palette != nil {
+		return len(w.palette.custom)
+	}
 	return w.customStates.Count()
 }
 
-// ResolveNetworkBlockState names a raw palette entry from the received
-// definitions. A non-hashed custom runtime ID cannot be derived from the
-// hashed state table and remains unknown. It does not change physics models.
+// customState resolves a raw palette entry to the custom permutation it stands
+// for. ambiguous means the ID fits more than one block.
+func (w *World) customState(rid uint32) (state wire.BlockState, ok, ambiguous bool) {
+	if w.palette != nil {
+		_, state, ok = w.palette.lookup(rid)
+		return state, ok, false
+	}
+	if !w.hashedIDs {
+		return wire.BlockState{}, false, false
+	}
+	if w.customStates == nil && len(w.customDefinitions) != 0 {
+		w.customStates = wire.NewBlockStateRegistry(w.customDefinitions)
+	}
+	state, ok, ambiguous = w.customStates.Lookup(rid)
+	if _, vanilla := blockRegistry.HashToRuntimeID(rid); ok && vanilla {
+		return wire.BlockState{}, false, true
+	}
+	return state, ok, ambiguous
+}
+
+// ResolveNetworkBlockState names a raw palette entry, from the received
+// definitions if it is a custom block. It does not change physics models.
 func (w *World) ResolveNetworkBlockState(rid uint32) (string, map[string]any, bool) {
-	var local uint32
-	var vanilla bool
+	custom, known, ambiguous := w.customState(rid)
+	if ambiguous {
+		return "", nil, false
+	}
+	if known {
+		return custom.Name, custom.Properties, true
+	}
+	local := w.decodeRuntimeID(rid)
 	if w.hashedIDs {
-		if w.customStates == nil && len(w.customDefinitions) != 0 {
-			w.customStates = wire.NewBlockStateRegistry(w.customDefinitions)
-		}
-		custom, known, ambiguous := w.customStates.Lookup(rid)
-		local, vanilla = blockRegistry.HashToRuntimeID(rid)
-		if ambiguous || (known && vanilla) {
-			return "", nil, false
-		}
-		if known {
-			return custom.Name, custom.Properties, true
-		}
-		if !vanilla {
+		if _, vanilla := blockRegistry.HashToRuntimeID(rid); !vanilla && rid != blockRegistry.AirRuntimeID() {
 			// Empty chunk layers are initialized with the local air runtime ID.
 			// Bot-owned writes use hashes; arbitrary unknown low hashes are not
 			// silently interpreted as local vanilla runtime IDs.
-			if rid != blockRegistry.AirRuntimeID() {
-				return "", nil, false
-			}
-			local = rid
+			return "", nil, false
 		}
-	} else {
-		local = rid
 	}
 	block, ok := world.BlockByRuntimeID(local)
 	if !ok {
@@ -391,18 +421,17 @@ func (w *World) ResolveNetworkBlockState(rid uint32) (string, map[string]any, bo
 // are not candidates for custom mining.
 func (w *World) CustomBlockMiningDuration(pos cube.Pos) (time.Duration, bool) {
 	rid, loaded := w.NetworkBlockRuntimeID(pos, 0)
-	if !loaded || !w.hashedIDs {
+	if !loaded {
 		return 0, false
 	}
-	name, _, known := w.ResolveNetworkBlockState(rid)
-	state, custom, ambiguous := w.customStates.Lookup(rid)
-	if !known || !custom || ambiguous || state.Name != name {
+	state, custom, _ := w.customState(rid)
+	if !custom {
 		return 0, false
 	}
 	var definition *protocol.BlockEntry
 	for i := range w.customDefinitions {
 		entry := &w.customDefinitions[i]
-		if entry.Name != name {
+		if entry.Name != state.Name {
 			continue
 		}
 		if definition != nil {
@@ -475,6 +504,8 @@ func (w *World) SetBlockOnTheLayer(pos cube.Pos, b world.Block, layer uint32) {
 		if hash, ok := blockRegistry.RuntimeIDToHash(rid); ok {
 			rid = hash
 		}
+	} else if w.palette != nil {
+		rid = w.palette.toNetwork(rid)
 	}
 	c.SetBlock(x, y, z, uint8(layer), rid)
 }

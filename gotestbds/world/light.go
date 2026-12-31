@@ -50,8 +50,8 @@ func (w *World) MarkLightDirty(pos world.ChunkPos) {
 // @param col Centre column (must be ColumnComplete).
 func (w *World) fillColumnLight(pos world.ChunkPos, col *Column) {
 	restore := func() {}
-	if w.hashedIDs {
-		restore = remapChunksHashesToLocal([]*chunk.Chunk{col.Chunk})
+	if w.hashedIDs || w.palette != nil {
+		restore = w.remapChunksToLocal([]*chunk.Chunk{col.Chunk})
 	}
 	chunk.LightArea([]*chunk.Chunk{col.Chunk}, int(pos[0]), int(pos[1])).Fill()
 	restore()
@@ -87,8 +87,8 @@ func (w *World) spreadColumnLight(pos world.ChunkPos, col *Column) bool {
 	}
 
 	restore := func() {}
-	if w.hashedIDs {
-		restore = remapChunksHashesToLocal(chunks)
+	if w.hashedIDs || w.palette != nil {
+		restore = w.remapChunksToLocal(chunks)
 	}
 	chunk.LightArea(chunks, int(pos[0]-1), int(pos[1]-1)).Spread()
 	restore()
@@ -98,13 +98,13 @@ func (w *World) spreadColumnLight(pos world.ChunkPos, col *Column) bool {
 	return true
 }
 
-// remapChunksHashesToLocal rewrites palette entries from network hashes to local
-// runtime IDs so LightBlock/FilteringBlock do not index out of range. Returns a
-// restore func that puts the hashes back.
+// remapChunksToLocal rewrites palette entries from network IDs to local runtime
+// IDs so LightBlock/FilteringBlock do not index out of range. Returns a
+// restore func that puts the network IDs back.
 //
 // @param chunks The chunk slice to remap.
 // @returns a function that restores original palette values.
-func remapChunksHashesToLocal(chunks []*chunk.Chunk) func() {
+func (w *World) remapChunksToLocal(chunks []*chunk.Chunk) func() {
 	type snap struct {
 		palette *chunk.Palette
 		values  []uint32
@@ -130,12 +130,9 @@ func remapChunksHashesToLocal(chunks []*chunk.Chunk) func() {
 				}
 				snaps = append(snaps, snap{palette: pal, values: orig})
 				pal.Replace(func(v uint32) uint32 {
-					if local, ok := blockRegistry.HashToRuntimeID(v); ok {
+					// Unknown blocks are out of range: treat them as air.
+					if local := w.decodeRuntimeID(v); int(local) < blockRegistry.BlockCount() {
 						return local
-					}
-					// Unknown / already-local: keep if in range, else air.
-					if int(v) < blockRegistry.BlockCount() {
-						return v
 					}
 					return air
 				})
