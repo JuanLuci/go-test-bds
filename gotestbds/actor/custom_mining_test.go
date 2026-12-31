@@ -149,3 +149,31 @@ func TestInstantCustomBreakReleasesBeforeReplacement(t *testing.T) {
 		t.Fatal("instant mining must release the server input without a second break callback")
 	}
 }
+
+// TestCustomMiningWithToolSpeeds: a tool that the block names makes the server break
+// it before the time for all other items is up.
+func TestCustomMiningWithToolSpeeds(t *testing.T) {
+	speeds := []any{map[string]any{"item": "example:pickaxe", "destroy_speed": float32(0.5)}}
+	for _, tc := range []struct {
+		name      string
+		component map[string]any
+		want      time.Duration
+	}{
+		{"with a time", map[string]any{"value": float32(3), "item_specific_speeds": speeds}, 3 * time.Second},
+		{"with the default time", map[string]any{"item_specific_speeds": speeds}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, conn, handler, pos, _ := customMiningFixture(t, map[string]any{"minecraft:destructible_by_mining": tc.component})
+			if duration, err := a.StartBreakingBlock(pos); err != nil || duration != tc.want {
+				t.Fatalf("duration %v and error %v, want %v", duration, err, tc.want)
+			}
+			sentMiningAction(t, a, conn, protocol.PlayerActionStartBreak, pos)
+			air, _ := dfworld.DefaultBlockRegistry.RuntimeIDToHash(dfworld.BlockRuntimeID(block.Air{}))
+			a.world.SetBlockRuntimeID(pos, air, 0)
+			sentMiningAction(t, a, conn, protocol.PlayerActionAbortBreak, pos)
+			if handler.broken != 1 || a.BreakingBlock() {
+				t.Fatal("the break of the server did not finish the action")
+			}
+		})
+	}
+}
