@@ -155,7 +155,7 @@ export interface BlockAtPosition {
   networkRuntimeId?: number;
   /** Server's StartGame block-ID hash mode, for unresolved client blocks. */
   hashedRuntimeIds?: boolean;
-  /** Count of unique hashed permutations derived from received custom definitions. */
+  /** Count of permutations derived from received custom definitions. */
   customStateCount?: number;
 }
 
