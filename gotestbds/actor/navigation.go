@@ -100,10 +100,14 @@ func (s pathSource) Block(pos cube.Pos) w.Block {
 // nil → process panic, run aborted before any walk progress.
 //
 // @param bl Block from the world palette.
-// @returns bl, or solid UnknownBlock when Model is unsafe.
+// @returns bl, or solid UnknownBlock when Model is unsafe. An add-on's block
+// comes back with a model of what it collides with.
 func safePathBlock(bl w.Block) w.Block {
 	if !blockModelCallable(bl) {
 		return world.UnknownBlock{}
+	}
+	if custom, ok := bl.(world.UnknownBlock); ok {
+		return custom.Walkable()
 	}
 	return bl
 }

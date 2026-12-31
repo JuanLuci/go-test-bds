@@ -35,9 +35,10 @@ type World struct {
 
 	// hashedIDs mirrors the server's UseBlockNetworkIDHashes game data flag.
 	hashedIDs bool
-	// Custom permutation definitions are retained per connection. Ordinary
-	// physics remains vanilla/solid.
+	// Custom permutation definitions are retained per connection.
 	customDefinitions []protocol.BlockEntry
+	// customBlocks caches what unknownBlock made of a network ID.
+	customBlocks map[uint32]UnknownBlock
 	// customStates resolves hashed IDs, decoded on the first block observation.
 	customStates *wire.BlockStateRegistry
 	// palette resolves IDs that are not hashed. It is nil when no custom block
@@ -289,7 +290,8 @@ func (w *World) block(pos cube.Pos, layer uint8) world.Block {
 	if c == nil || pos.OutOfBounds(c.Range()) {
 		return block.Air{}
 	}
-	rid := w.decodeRuntimeID(c.Block(uint8(pos[0]), int16(pos[1]), uint8(pos[2]), layer))
+	network := c.Block(uint8(pos[0]), int16(pos[1]), uint8(pos[2]), layer)
+	rid := w.decodeRuntimeID(network)
 	if layer == 0 && isNbtBlock(rid) {
 		bl, ok := c.BlockEntities[pos]
 		if ok {
@@ -299,9 +301,45 @@ func (w *World) block(pos cube.Pos, layer uint8) world.Block {
 
 	bl, ok := world.BlockByRuntimeID(rid)
 	if !ok {
-		return UnknownBlock{}
+		return w.unknownBlock(network)
 	}
 	return bl
+}
+
+// unknownBlock returns the block for a network ID the local registry does not
+// have, shaped as the server defined it.
+func (w *World) unknownBlock(rid uint32) UnknownBlock {
+	if b, ok := w.customBlocks[rid]; ok {
+		return b
+	}
+	var b UnknownBlock
+	if state, ok, _ := w.customState(rid); ok {
+		if definition, ok := w.customDefinition(state.Name); ok {
+			if boxes, ok := wire.BlockCollision(definition, state); ok {
+				b.collision = &boxes
+			}
+		}
+	}
+	if w.customBlocks == nil {
+		w.customBlocks = make(map[uint32]UnknownBlock)
+	}
+	w.customBlocks[rid] = b
+	return b
+}
+
+// customDefinition finds a custom block by name. A name that was defined twice
+// is not found.
+func (w *World) customDefinition(name string) (definition protocol.BlockEntry, found bool) {
+	for _, entry := range w.customDefinitions {
+		if entry.Name != name {
+			continue
+		}
+		if found {
+			return protocol.BlockEntry{}, false
+		}
+		definition, found = entry, true
+	}
+	return definition, found
 }
 
 // decodeRuntimeID turns an ID as it arrived over the network into one this
@@ -347,7 +385,7 @@ func (w *World) DecodeNetworkRuntimeID(rid uint32) uint32 {
 // ones the local registry has are left to it.
 func (w *World) SetCustomBlockDefinitions(entries []protocol.BlockEntry) {
 	vanilla := vanillaNames().names
-	w.customDefinitions, w.customStates, w.palette = nil, nil, nil
+	w.customDefinitions, w.customStates, w.palette, w.customBlocks = nil, nil, nil, nil
 	for _, entry := range entries {
 		if _, known := vanilla[entry.Name]; !known {
 			w.customDefinitions = append(w.customDefinitions, entry)
@@ -390,7 +428,7 @@ func (w *World) customState(rid uint32) (state wire.BlockState, ok, ambiguous bo
 }
 
 // ResolveNetworkBlockState names a raw palette entry, from the received
-// definitions if it is a custom block. It does not change physics models.
+// definitions if it is a custom block.
 func (w *World) ResolveNetworkBlockState(rid uint32) (string, map[string]any, bool) {
 	custom, known, ambiguous := w.customState(rid)
 	if ambiguous {
@@ -428,21 +466,11 @@ func (w *World) CustomBlockMiningDuration(pos cube.Pos) (time.Duration, bool) {
 	if !custom {
 		return 0, false
 	}
-	var definition *protocol.BlockEntry
-	for i := range w.customDefinitions {
-		entry := &w.customDefinitions[i]
-		if entry.Name != state.Name {
-			continue
-		}
-		if definition != nil {
-			return 0, false
-		}
-		definition = entry
-	}
-	if definition == nil {
+	definition, ok := w.customDefinition(state.Name)
+	if !ok {
 		return 0, false
 	}
-	return wire.BlockMiningDuration(*definition)
+	return wire.BlockMiningDuration(definition)
 }
 
 // Columns returns every column in the current dimension, including ones whose

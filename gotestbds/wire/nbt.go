@@ -25,8 +25,13 @@ func mapBool(m map[string]any, key string) (bool, bool) {
 	if !ok || v == nil {
 		return false, false
 	}
-	b, ok := v.(bool)
-	return b, ok
+	switch t := v.(type) {
+	case bool:
+		return t, true
+	case uint8: // NBT has no booleans, and BDS sends bytes
+		return t != 0, true
+	}
+	return false, false
 }
 
 func mapInt32(m map[string]any, key string) (int32, bool) {
