@@ -309,9 +309,12 @@ export const protocolSuite: TestSuite = defineSuite({
         ctx.track(() => items.clearAll());
 
         const state = await ctx.bot.getState();
+        // round, not floor: an earlier test leaves the bot at the height of a
+        // chest it stood on, just below the top of the block put back there.
+        // Flooring that picks the block below, where a chest is buried.
         const pos = {
           x: Math.floor(state.position.x),
-          y: Math.floor(state.position.y) - 1,
+          y: Math.round(state.position.y) - 1,
           z: Math.floor(state.position.z),
         };
         const block = ctx.bot.player.dimension.getBlock(pos);
@@ -338,7 +341,10 @@ export const protocolSuite: TestSuite = defineSuite({
         });
         await assertEventually(
           async () => (await ctx.bot.getContainer())?.items.length === 1,
-          { timeoutMs: seconds(15), description: "the chest to open" },
+          {
+            timeoutMs: seconds(15),
+            description: `the chest at y=${pos.y} to open for a bot at y=${state.position.y}`,
+          },
         );
 
         const move = async (
