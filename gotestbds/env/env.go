@@ -185,15 +185,17 @@ func writeState(dir string, s *state) error {
 
 // retryBriefly retries file operations that Windows refuses while another
 // process has the file open. A missing file is a final answer.
-func retryBriefly(op func() error) error {
-	var err error
-	for range 40 {
-		if err = op(); err == nil || errors.Is(err, fs.ErrNotExist) {
+func retryBriefly(op func() error) error { return retryFor(time.Second, op) }
+
+func retryFor(patience time.Duration, op func() error) error {
+	deadline := time.Now().Add(patience)
+	for {
+		err := op()
+		if err == nil || errors.Is(err, fs.ErrNotExist) || time.Now().After(deadline) {
 			return err
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	return err
 }
 
 // live returns the environment's info as it is now rather than as last written:

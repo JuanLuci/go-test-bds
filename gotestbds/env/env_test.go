@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -243,6 +244,7 @@ func TestFourEnvironmentsAtOnce(t *testing.T) {
 
 func TestUpFailuresLeaveNothingBehind(t *testing.T) {
 	s := newSandbox(t)
+	var failures []error
 	for name, tc := range map[string]struct {
 		change func(*UpOptions)
 		want   string
@@ -260,9 +262,10 @@ func TestUpFailuresLeaveNothingBehind(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: want an error with %q, got %v", name, tc.want, err)
 		}
+		failures = append(failures, err)
 	}
 	if infos, err := s.List(); err != nil || len(infos) != 0 {
-		t.Fatalf("failed environments are still there: %+v, %v", infos, err)
+		t.Fatalf("failed environments are still there: %+v, %v\nup said: %v", infos, err, errors.Join(failures...))
 	}
 	if entries, err := os.ReadDir(s.envsDir()); err != nil || len(entries) != 0 {
 		t.Fatalf("failed environments left folders: %v, %v", entries, err)
@@ -358,6 +361,32 @@ func TestDownSparesAReusedProcessID(t *testing.T) {
 	}
 	if _, err := startTime(stranger.Process.Pid); err != nil {
 		t.Fatal("down stopped a process it did not start")
+	}
+}
+
+// A process that is already ending may refuse to be killed. Windows says "access
+// is denied" then, which is no reason to leave the environment behind.
+func TestKillOfAnEndingProcess(t *testing.T) {
+	for range 20 {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestHelperSleep$")
+		cmd.Env = append(os.Environ(), "GOTESTBDS_TEST_SLEEP=1")
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		id, err := identify(cmd.Process.Pid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var kills sync.WaitGroup
+		for range 8 {
+			kills.Go(func() {
+				if err := id.kill(); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		kills.Wait()
+		_ = cmd.Wait()
 	}
 }
 

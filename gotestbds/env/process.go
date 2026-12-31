@@ -43,7 +43,8 @@ func (p process) kill() error {
 	if err != nil {
 		return err
 	}
-	if err := handle.Kill(); err != nil && p.alive() {
+	// Windows refuses to kill a process that is already ending.
+	if err := handle.Kill(); err != nil && !p.waitGone(5*time.Second) {
 		return err
 	}
 	return nil
