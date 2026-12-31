@@ -1,0 +1,35 @@
+{
+  "format_version": "1.26.70",
+  "minecraft:block": {
+    "description": {
+      "identifier": "gtb_fixture:shared",
+      "menu_category": {
+        "category": "construction"
+      },
+      "states": {
+        "gtb_fixture:kind": [
+          "red",
+          "green",
+          "blue"
+        ],
+        "gtb_fixture:level": {
+          "values": {
+            "min": 0,
+            "max": 5
+          }
+        },
+        "gtb_fixture:alpha": [
+          0,
+          1
+        ],
+        "gtb_fixture:open": [
+          false,
+          true
+        ]
+      }
+    },
+    "components": {
+      "minecraft:light_dampening": 15
+    }
+  }
+}

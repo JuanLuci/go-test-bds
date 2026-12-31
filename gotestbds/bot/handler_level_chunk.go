@@ -9,7 +9,6 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/actor"
-	"github.com/smell-of-curry/go-test-bds/gotestbds/world"
 )
 
 // LevelChunkHandler adds new chunk to Actor's world.
@@ -27,12 +26,12 @@ func (*LevelChunkHandler) Handle(p packet.Packet, b *Bot, a *actor.Actor) error 
 	dimensionRange := dim.Range()
 	subChunks, requestMode := subChunkCount(levelChunk, dimensionRange)
 
-	ch := chunk.New(blockRegistry, dimensionRange)
+	ch := chunk.New(a.World().ChunkRegistry(), dimensionRange)
 	var blockEntities []chunk.BlockEntity
 	buf := bytes.NewBuffer(levelChunk.RawPayload)
 	if !requestMode {
 		// in case of an error we are just ignoring it, cause blocks are sent via SubChunk.
-		decoded, err := chunk.NetworkDecodeBuffer(blockRegistry, buf, subChunks, dimensionRange)
+		decoded, err := chunk.NetworkDecodeBuffer(a.World().ChunkRegistry(), buf, subChunks, dimensionRange)
 		if err == nil {
 			ch = decoded
 			// reading one byte for the border block count.
@@ -42,12 +41,12 @@ func (*LevelChunkHandler) Handle(p packet.Packet, b *Bot, a *actor.Actor) error 
 	} else if len(levelChunk.RawPayload) > 0 {
 		// Request-mode payload is biomes only (no block sub-chunks). count=0
 		// skips the block loop and still runs dragonfly's biome decode.
-		if decoded, err := chunk.NetworkDecodeBuffer(blockRegistry, buf, 0, dimensionRange); err == nil {
+		if decoded, err := chunk.NetworkDecodeBuffer(a.World().ChunkRegistry(), buf, 0, dimensionRange); err == nil {
 			ch = decoded
 		}
 	}
 
-	col := world.NewColumn(ch, blockEntities)
+	col := a.World().NewColumn(ch, blockEntities)
 	if requestMode {
 		// SubChunkCount was a request-mode sentinel: the payload held biomes,
 		// not blocks. The column stays empty until every requested sub-chunk

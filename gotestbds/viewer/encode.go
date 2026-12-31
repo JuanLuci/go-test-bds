@@ -716,7 +716,7 @@ func (e *encoder) encodeLayer(w *gw.World, sub *chunk.SubChunk, layer uint8) (Se
 	indexOf := map[uint32]uint16{}
 	raw := make([]byte, 4096*2)
 	airOnly := true
-	airRID := dfworld.DefaultBlockRegistry.AirRuntimeID()
+	airRID := w.AirRuntimeID()
 
 	for x := 0; x < 16; x++ {
 		for z := 0; z < 16; z++ {
@@ -753,7 +753,7 @@ func (e *encoder) encodeSectionUnified(w *gw.World, sub *chunk.SubChunk, secY in
 	indexOf := map[uint32]uint16{}
 	raw0 := make([]byte, 4096*2)
 	raw1 := make([]byte, 4096*2)
-	airRID := dfworld.DefaultBlockRegistry.AirRuntimeID()
+	airRID := w.AirRuntimeID()
 	layer0Air, layer1Air := true, true
 
 	lookup := func(rid uint32) uint16 {

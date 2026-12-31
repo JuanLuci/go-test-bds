@@ -1,0 +1,21 @@
+{
+  "format_version": "1.26.70",
+  "minecraft:block": {
+    "description": {
+      "identifier": "gtb_fixture:connection",
+      "menu_category": {
+        "category": "construction"
+      },
+      "traits": {
+        "minecraft:connection": {
+          "enabled_states": [
+            "minecraft:cardinal_connections"
+          ]
+        }
+      }
+    },
+    "components": {
+      "minecraft:light_dampening": 15
+    }
+  }
+}

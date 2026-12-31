@@ -29,6 +29,15 @@
   deliberately **solid** (`world.UnknownBlock`): read as air, a floor of custom
   blocks is one the bot falls through, and it never lands because everything
   below is air too.
+- Custom blocks are named from `GameData.CustomBlocks`, whose traits arrive as a
+  list (`{name, enabled_states: {cardinal_direction: 1b}}`) that never says what
+  values a state has; `wire.blockTraits` supplies them. With
+  `block-network-ids-are-hashes=false` an ID is an index into **vanilla and
+  custom permutations together**, sorted by the FNV-1 hash of the block name, so
+  every custom block moves the vanilla ones after it (`world.blockPalette`). BDS
+  also lists its own data-driven blocks there (`minecraft:snow_bricks`), which
+  must not count twice. After a Bedrock update, run the "Custom blocks (BDS)"
+  workflow and copy the capture it prints into `testdata/custom-blocks-capture`.
 - A sub-chunk request answered `SubChunkResultSuccessAllAir` carries **no
   payload**, so a decode loop that skips every non-`Success` entry never retires
   it, the column's pending count never reaches zero, and every column with sky

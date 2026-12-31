@@ -87,10 +87,8 @@ func DecodeBlockEntry(e protocol.BlockEntry) BlockDef {
 	if v, ok := mapInt32(e.Properties, "molangVersion"); ok {
 		def.MolangVersion = v
 	}
-	properties, valid, fields, traits := decodeBlockStateProperties(e.Properties)
-	if valid {
-		def.Properties = properties
-	}
+	properties, _, fields, traits := decodeBlockStateProperties(e.Properties)
+	def.Properties = properties
 	def.StateFields, def.StateTraits = fields, traits
 	if comps, ok := asMap(e.Properties["components"]); ok {
 		def.Components = decodeComponents(comps)

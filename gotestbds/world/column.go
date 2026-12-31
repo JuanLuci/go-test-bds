@@ -86,8 +86,20 @@ func (c *Column) SetBlock(x uint8, y int16, z uint8, layer uint8, block uint32) 
 	}
 }
 
-// NewColumn ...
+// NewColumn creates a column for a chunk that holds local runtime IDs.
 func NewColumn(c *chunk.Chunk, nbters []chunk.BlockEntity) *Column {
+	return newColumn(c, nbters, func(rid uint32) uint32 { return rid })
+}
+
+// NewColumn creates a column for a chunk received from this world's server.
+func (w *World) NewColumn(c *chunk.Chunk, nbters []chunk.BlockEntity) *Column {
+	if w.palette == nil {
+		return NewColumn(c, nbters)
+	}
+	return newColumn(c, nbters, w.decodeRuntimeID)
+}
+
+func newColumn(c *chunk.Chunk, nbters []chunk.BlockEntity, local func(rid uint32) uint32) *Column {
 	col := &Column{
 		Chunk:         c,
 		BlockEntities: make(map[cube.Pos]world.Block, len(nbters)),
@@ -95,7 +107,7 @@ func NewColumn(c *chunk.Chunk, nbters []chunk.BlockEntity) *Column {
 		lightDirty:    true,
 	}
 	for _, be := range nbters {
-		rid := c.Block(uint8(be.Pos[0]), int16(be.Pos[1]), uint8(be.Pos[2]), 0)
+		rid := local(c.Block(uint8(be.Pos[0]), int16(be.Pos[1]), uint8(be.Pos[2]), 0))
 		b, ok := world.BlockByRuntimeID(rid)
 		if !ok {
 			continue

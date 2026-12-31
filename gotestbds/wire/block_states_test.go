@@ -47,3 +47,34 @@ func TestUnknownOrUnsupportedStateIsNotInvented(t *testing.T) {
 		t.Fatalf("unsupported declaration became a false known state; count %d", r.Count())
 	}
 }
+
+// TestTraitOrderFollowsTheReceivedList covers servers that list the same traits
+// in a different order. The Windows indexes were measured on a Windows server
+// with block-network-ids-are-hashes=false; its list order is inferred from them.
+func TestTraitOrderFollowsTheReceivedList(t *testing.T) {
+	direction := map[string]any{"name": "minecraft:placement_direction", "enabled_states": map[string]any{"cardinal_direction": uint8(1)}}
+	position := map[string]any{"name": "minecraft:placement_position", "enabled_states": map[string]any{"vertical_half": uint8(1)}}
+	for name, test := range map[string]struct {
+		traits []any
+		want   map[int][2]string
+	}{
+		"linux":   {[]any{position, direction}, map[int][2]string{1: {"south", "top"}, 4: {"north", "bottom"}}},
+		"windows": {[]any{direction, position}, map[int][2]string{1: {"west", "bottom"}, 4: {"south", "top"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			states, ok := BlockStates(protocol.BlockEntry{Name: "fixture:mixed", Properties: map[string]any{
+				"traits":     test.traits,
+				"properties": []any{map[string]any{"name": "fixture:lit", "enum": []any{uint8(0), uint8(1)}}},
+			}})
+			if !ok || len(states) != 16 {
+				t.Fatalf("got %d states (%v), want 16", len(states), ok)
+			}
+			for index, want := range test.want {
+				got := states[index].Properties
+				if got["minecraft:cardinal_direction"] != want[0] || got["minecraft:vertical_half"] != want[1] || got["fixture:lit"] != false {
+					t.Errorf("index %d is %v, want %v unlit", index, got, want)
+				}
+			}
+		})
+	}
+}

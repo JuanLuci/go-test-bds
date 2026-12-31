@@ -1,0 +1,1671 @@
+{
+ "version": "1.26.71.1",
+ "hashed": false,
+ "blocks": [
+  {
+   "name": "minecraft:black_concrete_slab"
+  },
+  {
+   "name": "minecraft:black_wool_double_slab"
+  },
+  {
+   "name": "minecraft:blue_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:blue_concrete_slab"
+  },
+  {
+   "name": "minecraft:blue_wool_slab"
+  },
+  {
+   "name": "minecraft:brown_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:brown_wool_slab"
+  },
+  {
+   "name": "minecraft:brown_wool_stairs"
+  },
+  {
+   "name": "minecraft:cyan_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:cyan_concrete_slab"
+  },
+  {
+   "name": "minecraft:cyan_wool_double_slab"
+  },
+  {
+   "name": "minecraft:cyan_wool_slab"
+  },
+  {
+   "name": "minecraft:cyan_wool_stairs"
+  },
+  {
+   "name": "minecraft:gray_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:gray_wool_double_slab"
+  },
+  {
+   "name": "minecraft:gray_concrete_slab"
+  },
+  {
+   "name": "minecraft:green_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:green_concrete_slab"
+  },
+  {
+   "name": "minecraft:brown_concrete_slab"
+  },
+  {
+   "name": "minecraft:green_concrete_stairs"
+  },
+  {
+   "name": "minecraft:green_wool_double_slab"
+  },
+  {
+   "name": "minecraft:green_wool_slab"
+  },
+  {
+   "name": "minecraft:green_wool_stairs"
+  },
+  {
+   "name": "minecraft:light_blue_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:light_blue_concrete_slab"
+  },
+  {
+   "name": "minecraft:light_blue_concrete_stairs"
+  },
+  {
+   "name": "minecraft:light_gray_wool_slab"
+  },
+  {
+   "name": "minecraft:light_gray_wool_stairs"
+  },
+  {
+   "name": "minecraft:lime_wool_double_slab"
+  },
+  {
+   "name": "minecraft:lime_wool_slab"
+  },
+  {
+   "name": "minecraft:lime_wool_stairs"
+  },
+  {
+   "name": "minecraft:polished_calcite_slab"
+  },
+  {
+   "name": "minecraft:magenta_wool_double_slab"
+  },
+  {
+   "name": "minecraft:magenta_wool_stairs"
+  },
+  {
+   "name": "minecraft:orange_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:snow_brick_double_slab"
+  },
+  {
+   "name": "minecraft:light_gray_concrete_stairs"
+  },
+  {
+   "name": "minecraft:brown_concrete_stairs"
+  },
+  {
+   "name": "minecraft:gray_wool_slab"
+  },
+  {
+   "name": "minecraft:magenta_wool_slab"
+  },
+  {
+   "name": "minecraft:orange_wool_double_slab"
+  },
+  {
+   "name": "minecraft:purple_wool_double_slab"
+  },
+  {
+   "name": "minecraft:orange_wool_stairs"
+  },
+  {
+   "name": "minecraft:white_wool_double_slab"
+  },
+  {
+   "name": "minecraft:pink_concrete_slab"
+  },
+  {
+   "name": "minecraft:pink_wool_double_slab"
+  },
+  {
+   "name": "minecraft:purple_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:pink_wool_slab"
+  },
+  {
+   "name": "minecraft:orange_concrete_slab"
+  },
+  {
+   "name": "minecraft:purple_concrete_slab"
+  },
+  {
+   "name": "minecraft:blue_wool_double_slab"
+  },
+  {
+   "name": "minecraft:purple_concrete_stairs"
+  },
+  {
+   "name": "minecraft:brown_wool_double_slab"
+  },
+  {
+   "name": "minecraft:magenta_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:magenta_concrete_stairs"
+  },
+  {
+   "name": "minecraft:packed_ice_brick_stairs"
+  },
+  {
+   "name": "minecraft:purple_wool_slab"
+  },
+  {
+   "name": "minecraft:red_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:red_concrete_slab"
+  },
+  {
+   "name": "minecraft:light_gray_wool_double_slab"
+  },
+  {
+   "name": "minecraft:red_concrete_stairs"
+  },
+  {
+   "name": "minecraft:red_shrub"
+  },
+  {
+   "name": "minecraft:red_wool_double_slab"
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "nbt": "CgAACgoAY29tcG9uZW50cwoZAG1pbmVjcmFmdDpsaWdodF9kYW1wZW5pbmcBCgBsaWdodExldmVsDwAACg0AbWVudV9jYXRlZ29yeQgIAGNhdGVnb3J5DABjb25zdHJ1Y3Rpb24IBQBncm91cAAAARUAaXNfaGlkZGVuX2luX2NvbW1hbmRzAAADDQBtb2xhbmdWZXJzaW9uDQAAAAkKAHByb3BlcnRpZXMKAwAAAAkEAGVudW0BAgAAAAABCAQAbmFtZRAAZ3RiX2ZpeHR1cmU6b3BlbgAJBABlbnVtAwQAAAAAAAAAAQAAAAIAAAADAAAACAQAbmFtZREAZ3RiX2ZpeHR1cmU6bGV2ZWwACQQAZW51bQgDAAAAAwByZWQFAGdyZWVuBABibHVlCAQAbmFtZRAAZ3RiX2ZpeHR1cmU6a2luZAAKEgB2YW5pbGxhX2Jsb2NrX2RhdGEDCABibG9ja19pZBEnAAAICABtYXRlcmlhbAQAZGlydAAA"
+  },
+  {
+   "name": "minecraft:red_wool_slab"
+  },
+  {
+   "name": "minecraft:light_blue_wool_double_slab"
+  },
+  {
+   "name": "minecraft:polished_calcite_brick_double_slab"
+  },
+  {
+   "name": "minecraft:shelf_mushroom"
+  },
+  {
+   "name": "minecraft:snow_brick_wall"
+  },
+  {
+   "name": "minecraft:snow_brick_stairs"
+  },
+  {
+   "name": "minecraft:white_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:white_concrete_slab"
+  },
+  {
+   "name": "minecraft:orange_wool_slab"
+  },
+  {
+   "name": "minecraft:cyan_concrete_stairs"
+  },
+  {
+   "name": "minecraft:yellow_wool_slab"
+  },
+  {
+   "name": "minecraft:white_wool_slab"
+  },
+  {
+   "name": "minecraft:lime_concrete_stairs"
+  },
+  {
+   "name": "minecraft:yellow_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:white_wool_stairs"
+  },
+  {
+   "name": "minecraft:yellow_concrete_slab"
+  },
+  {
+   "name": "minecraft:yellow_concrete_stairs"
+  },
+  {
+   "name": "minecraft:gray_wool_stairs"
+  },
+  {
+   "name": "minecraft:pink_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:orange_concrete_stairs"
+  },
+  {
+   "name": "minecraft:blue_wool_stairs"
+  },
+  {
+   "name": "minecraft:yellow_wool_stairs"
+  },
+  {
+   "name": "minecraft:polished_calcite_brick_wall"
+  },
+  {
+   "name": "minecraft:calcite_double_slab"
+  },
+  {
+   "name": "minecraft:snow_brick_slab"
+  },
+  {
+   "name": "minecraft:pink_wool_stairs"
+  },
+  {
+   "name": "minecraft:calcite_slab"
+  },
+  {
+   "name": "minecraft:lime_concrete_slab"
+  },
+  {
+   "name": "minecraft:calcite_stairs"
+  },
+  {
+   "name": "minecraft:light_gray_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:calcite_wall"
+  },
+  {
+   "name": "minecraft:black_concrete_stairs"
+  },
+  {
+   "name": "minecraft:chiseled_packed_ice"
+  },
+  {
+   "name": "gtb_fixture:joints",
+   "nbt": "CgAAChIAdmFuaWxsYV9ibG9ja19kYXRhAwgAYmxvY2tfaWQdJwAACAgAbWF0ZXJpYWwEAGRpcnQACgoAY29tcG9uZW50cwoZAG1pbmVjcmFmdDpsaWdodF9kYW1wZW5pbmcBCgBsaWdodExldmVsDwAACg0AbWVudV9jYXRlZ29yeQEVAGlzX2hpZGRlbl9pbl9jb21tYW5kcwAICABjYXRlZ29yeQwAY29uc3RydWN0aW9uCAUAZ3JvdXAAAAADDQBtb2xhbmdWZXJzaW9uDQAAAAkGAHRyYWl0cwoDAAAAAw4AZW5hYmxlZF9zdGF0ZXMBAAAACAQAbmFtZRQAbWluZWNyYWZ0OmNvbm5lY3Rpb24DBAB0eXBlAAAAAAMMAHVwZGF0ZV9mbGFncwMAAAAACg4AZW5hYmxlZF9zdGF0ZXMBDQB2ZXJ0aWNhbF9oYWxmAQEKAGJsb2NrX2ZhY2UAAAgEAG5hbWUcAG1pbmVjcmFmdDpwbGFjZW1lbnRfcG9zaXRpb24ACRUAYmxvY2tzX3RvX2Nvcm5lcl93aXRoAAAAAAAKDgBlbmFibGVkX3N0YXRlcwESAGNhcmRpbmFsX2RpcmVjdGlvbgABHQBjb3JuZXJfYW5kX2NhcmRpbmFsX2RpcmVjdGlvbgEBEABmYWNpbmdfZGlyZWN0aW9uAAEUAHNpeHRlZW5fd2F5X3JvdGF0aW9uAAAIBABuYW1lHQBtaW5lY3JhZnQ6cGxhY2VtZW50X2RpcmVjdGlvbgURAHlfcm90YXRpb25fb2Zmc2V0AAAAAAAA"
+  },
+  {
+   "name": "minecraft:chiseled_soulshale"
+  },
+  {
+   "name": "minecraft:white_concrete_stairs"
+  },
+  {
+   "name": "minecraft:pink_concrete_stairs"
+  },
+  {
+   "name": "minecraft:lime_concrete_double_slab"
+  },
+  {
+   "name": "minecraft:magenta_concrete_slab"
+  },
+  {
+   "name": "minecraft:packed_ice_brick_double_slab"
+  },
+  {
+   "name": "gtb_fixture:placement",
+   "nbt": "CgAACgoAY29tcG9uZW50cwoZAG1pbmVjcmFmdDpsaWdodF9kYW1wZW5pbmcBCgBsaWdodExldmVsDwAACg0AbWVudV9jYXRlZ29yeQgIAGNhdGVnb3J5DABjb25zdHJ1Y3Rpb24IBQBncm91cAAAARUAaXNfaGlkZGVuX2luX2NvbW1hbmRzAAADDQBtb2xhbmdWZXJzaW9uDQAAAAkGAHRyYWl0cwoBAAAACg4AZW5hYmxlZF9zdGF0ZXMBDQB2ZXJ0aWNhbF9oYWxmAQEKAGJsb2NrX2ZhY2UBAAgEAG5hbWUcAG1pbmVjcmFmdDpwbGFjZW1lbnRfcG9zaXRpb24AChIAdmFuaWxsYV9ibG9ja19kYXRhAwgAYmxvY2tfaWQbJwAACAgAbWF0ZXJpYWwEAGRpcnQAAA=="
+  },
+  {
+   "name": "minecraft:packed_ice_brick_slab"
+  },
+  {
+   "name": "minecraft:polished_calcite"
+  },
+  {
+   "name": "minecraft:blue_concrete_stairs"
+  },
+  {
+   "name": "minecraft:polished_calcite_stairs"
+  },
+  {
+   "name": "minecraft:packed_ice_brick_wall"
+  },
+  {
+   "name": "minecraft:yellow_wool_double_slab"
+  },
+  {
+   "name": "minecraft:polished_calcite_bricks"
+  },
+  {
+   "name": "minecraft:gray_concrete_stairs"
+  },
+  {
+   "name": "minecraft:red_wool_stairs"
+  },
+  {
+   "name": "minecraft:polished_calcite_brick_stairs"
+  },
+  {
+   "name": "minecraft:snow_bricks"
+  },
+  {
+   "name": "minecraft:polished_calcite_brick_slab"
+  },
+  {
+   "name": "gtb_fixture:corner",
+   "nbt": "CgAACgoAY29tcG9uZW50cwoZAG1pbmVjcmFmdDpsaWdodF9kYW1wZW5pbmcBCgBsaWdodExldmVsDwAACg0AbWVudV9jYXRlZ29yeQgIAGNhdGVnb3J5DABjb25zdHJ1Y3Rpb24IBQBncm91cAAAARUAaXNfaGlkZGVuX2luX2NvbW1hbmRzAAADDQBtb2xhbmdWZXJzaW9uDQAAAAkGAHRyYWl0cwoBAAAABREAeV9yb3RhdGlvbl9vZmZzZXQAAAAACRUAYmxvY2tzX3RvX2Nvcm5lcl93aXRoAAAAAAAKDgBlbmFibGVkX3N0YXRlcwESAGNhcmRpbmFsX2RpcmVjdGlvbgABHQBjb3JuZXJfYW5kX2NhcmRpbmFsX2RpcmVjdGlvbgEBEABmYWNpbmdfZGlyZWN0aW9uAAEUAHNpeHRlZW5fd2F5X3JvdGF0aW9uAAAIBABuYW1lHQBtaW5lY3JhZnQ6cGxhY2VtZW50X2RpcmVjdGlvbgAKEgB2YW5pbGxhX2Jsb2NrX2RhdGEDCABibG9ja19pZBMnAAAICABtYXRlcmlhbAQAZGlydAAA"
+  },
+  {
+   "name": "minecraft:polished_calcite_wall"
+  },
+  {
+   "name": "minecraft:black_concrete_double_slab"
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "nbt": "CgAACgoAY29tcG9uZW50cwoZAG1pbmVjcmFmdDpsaWdodF9kYW1wZW5pbmcBCgBsaWdodExldmVsDwAACg0AbWVudV9jYXRlZ29yeQgIAGNhdGVnb3J5DABjb25zdHJ1Y3Rpb24IBQBncm91cAAAARUAaXNfaGlkZGVuX2luX2NvbW1hbmRzAAADDQBtb2xhbmdWZXJzaW9uDQAAAAkGAHRyYWl0cwoBAAAACg4AZW5hYmxlZF9zdGF0ZXMBEgBjYXJkaW5hbF9kaXJlY3Rpb24AAR0AY29ybmVyX2FuZF9jYXJkaW5hbF9kaXJlY3Rpb24AARAAZmFjaW5nX2RpcmVjdGlvbgABFABzaXh0ZWVuX3dheV9yb3RhdGlvbgEACAQAbmFtZR0AbWluZWNyYWZ0OnBsYWNlbWVudF9kaXJlY3Rpb24FEQB5X3JvdGF0aW9uX29mZnNldAAAAAAJFQBibG9ja3NfdG9fY29ybmVyX3dpdGgAAAAAAAAKEgB2YW5pbGxhX2Jsb2NrX2RhdGEDCABibG9ja19pZBAnAAAICABtYXRlcmlhbAQAZGlydAAA"
+  },
+  {
+   "name": "minecraft:light_blue_wool_stairs"
+  },
+  {
+   "name": "minecraft:polished_calcite_double_slab"
+  },
+  {
+   "name": "minecraft:black_wool_stairs"
+  },
+  {
+   "name": "gtb_fixture:shared",
+   "nbt": "CgAACgoAY29tcG9uZW50cwoZAG1pbmVjcmFmdDpsaWdodF9kYW1wZW5pbmcBCgBsaWdodExldmVsDwAACg0AbWVudV9jYXRlZ29yeQgIAGNhdGVnb3J5DABjb25zdHJ1Y3Rpb24IBQBncm91cAAAARUAaXNfaGlkZGVuX2luX2NvbW1hbmRzAAADDQBtb2xhbmdWZXJzaW9uDQAAAAkKAHByb3BlcnRpZXMKBAAAAAkEAGVudW0BAgAAAAABCAQAbmFtZRAAZ3RiX2ZpeHR1cmU6b3BlbgAJBABlbnVtAwYAAAAAAAAAAQAAAAIAAAADAAAABAAAAAUAAAAIBABuYW1lEQBndGJfZml4dHVyZTpsZXZlbAAJBABlbnVtCAMAAAADAHJlZAUAZ3JlZW4EAGJsdWUIBABuYW1lEABndGJfZml4dHVyZTpraW5kAAkEAGVudW0DAgAAAAAAAAABAAAACAQAbmFtZREAZ3RiX2ZpeHR1cmU6YWxwaGEAChIAdmFuaWxsYV9ibG9ja19kYXRhAwgAYmxvY2tfaWQcJwAACAgAbWF0ZXJpYWwEAGRpcnQAAA=="
+  },
+  {
+   "name": "minecraft:packed_ice_bricks"
+  },
+  {
+   "name": "gtb_fixture:facing",
+   "nbt": "CgAACQYAdHJhaXRzCgEAAAAKDgBlbmFibGVkX3N0YXRlcwESAGNhcmRpbmFsX2RpcmVjdGlvbgABHQBjb3JuZXJfYW5kX2NhcmRpbmFsX2RpcmVjdGlvbgABEABmYWNpbmdfZGlyZWN0aW9uAQEUAHNpeHRlZW5fd2F5X3JvdGF0aW9uAAAIBABuYW1lHQBtaW5lY3JhZnQ6cGxhY2VtZW50X2RpcmVjdGlvbgURAHlfcm90YXRpb25fb2Zmc2V0AAAAAAkVAGJsb2Nrc190b19jb3JuZXJfd2l0aAAAAAAAAAoSAHZhbmlsbGFfYmxvY2tfZGF0YQMIAGJsb2NrX2lkHicAAAgIAG1hdGVyaWFsBABkaXJ0AAoKAGNvbXBvbmVudHMKGQBtaW5lY3JhZnQ6bGlnaHRfZGFtcGVuaW5nAQoAbGlnaHRMZXZlbA8AAAoNAG1lbnVfY2F0ZWdvcnkICABjYXRlZ29yeQwAY29uc3RydWN0aW9uCAUAZ3JvdXAAAAEVAGlzX2hpZGRlbl9pbl9jb21tYW5kcwAAAw0AbW9sYW5nVmVyc2lvbg0AAAAA"
+  },
+  {
+   "name": "minecraft:light_gray_concrete_slab"
+  },
+  {
+   "name": "gtb_fixture:multi_turned",
+   "nbt": "CgAAChIAdmFuaWxsYV9ibG9ja19kYXRhAwgAYmxvY2tfaWQXJwAACAgAbWF0ZXJpYWwEAGRpcnQACgoAY29tcG9uZW50cwoZAG1pbmVjcmFmdDpsaWdodF9kYW1wZW5pbmcBCgBsaWdodExldmVsDwAACg0AbWVudV9jYXRlZ29yeQEVAGlzX2hpZGRlbl9pbl9jb21tYW5kcwAICABjYXRlZ29yeQwAY29uc3RydWN0aW9uCAUAZ3JvdXAAAAADDQBtb2xhbmdWZXJzaW9uDQAAAAkGAHRyYWl0cwoCAAAAAQkAZGlyZWN0aW9uAQoOAGVuYWJsZWRfc3RhdGVzAQsAbXVsdGlfYmxvY2sBAAgEAG5hbWUVAG1pbmVjcmFmdDptdWx0aV9ibG9jawEKAHBhcnRfY291bnQCAQ4AcGxhY2VfYmVoYXZpb3IBAAkVAGJsb2Nrc190b19jb3JuZXJfd2l0aAAAAAAACg4AZW5hYmxlZF9zdGF0ZXMBHQBjb3JuZXJfYW5kX2NhcmRpbmFsX2RpcmVjdGlvbgABEABmYWNpbmdfZGlyZWN0aW9uAAEUAHNpeHRlZW5fd2F5X3JvdGF0aW9uAAESAGNhcmRpbmFsX2RpcmVjdGlvbgEACAQAbmFtZR0AbWluZWNyYWZ0OnBsYWNlbWVudF9kaXJlY3Rpb24FEQB5X3JvdGF0aW9uX29mZnNldAAAAAAAAA=="
+  },
+  {
+   "name": "minecraft:black_wool_slab"
+  },
+  {
+   "name": "gtb_fixture:directions",
+   "nbt": "CgAAChIAdmFuaWxsYV9ibG9ja19kYXRhAwgAYmxvY2tfaWQaJwAACAgAbWF0ZXJpYWwEAGRpcnQACgoAY29tcG9uZW50cwoZAG1pbmVjcmFmdDpsaWdodF9kYW1wZW5pbmcBCgBsaWdodExldmVsDwAACg0AbWVudV9jYXRlZ29yeQgIAGNhdGVnb3J5DABjb25zdHJ1Y3Rpb24IBQBncm91cAAAARUAaXNfaGlkZGVuX2luX2NvbW1hbmRzAAADDQBtb2xhbmdWZXJzaW9uDQAAAAkGAHRyYWl0cwoCAAAACAQAbmFtZRwAbWluZWNyYWZ0OnBsYWNlbWVudF9wb3NpdGlvbgoOAGVuYWJsZWRfc3RhdGVzAQoAYmxvY2tfZmFjZQEBDQB2ZXJ0aWNhbF9oYWxmAQAACRUAYmxvY2tzX3RvX2Nvcm5lcl93aXRoAAAAAAAKDgBlbmFibGVkX3N0YXRlcwESAGNhcmRpbmFsX2RpcmVjdGlvbgEBHQBjb3JuZXJfYW5kX2NhcmRpbmFsX2RpcmVjdGlvbgABEABmYWNpbmdfZGlyZWN0aW9uAQEUAHNpeHRlZW5fd2F5X3JvdGF0aW9uAQAIBABuYW1lHQBtaW5lY3JhZnQ6cGxhY2VtZW50X2RpcmVjdGlvbgURAHlfcm90YXRpb25fb2Zmc2V0AAAAAAAA"
+  },
+  {
+   "name": "gtb_fixture:connection",
+   "nbt": "CgAACgoAY29tcG9uZW50cwoZAG1pbmVjcmFmdDpsaWdodF9kYW1wZW5pbmcBCgBsaWdodExldmVsDwAACg0AbWVudV9jYXRlZ29yeQgIAGNhdGVnb3J5DABjb25zdHJ1Y3Rpb24IBQBncm91cAAAARUAaXNfaGlkZGVuX2luX2NvbW1hbmRzAAADDQBtb2xhbmdWZXJzaW9uDQAAAAkGAHRyYWl0cwoBAAAAAw4AZW5hYmxlZF9zdGF0ZXMBAAAACAQAbmFtZRQAbWluZWNyYWZ0OmNvbm5lY3Rpb24DBAB0eXBlAAAAAAMMAHVwZGF0ZV9mbGFncwMAAAAAChIAdmFuaWxsYV9ibG9ja19kYXRhCAgAbWF0ZXJpYWwEAGRpcnQDCABibG9ja19pZBQnAAAAAA=="
+  },
+  {
+   "name": "gtb_fixture:links",
+   "nbt": "CgAACQYAdHJhaXRzCgMAAAADDgBlbmFibGVkX3N0YXRlcwEAAAAIBABuYW1lFABtaW5lY3JhZnQ6Y29ubmVjdGlvbgMEAHR5cGUAAAAAAwwAdXBkYXRlX2ZsYWdzAwAAAAAKDgBlbmFibGVkX3N0YXRlcwEKAGJsb2NrX2ZhY2UBAQ0AdmVydGljYWxfaGFsZgAACAQAbmFtZRwAbWluZWNyYWZ0OnBsYWNlbWVudF9wb3NpdGlvbgAJFQBibG9ja3NfdG9fY29ybmVyX3dpdGgAAAAAAAoOAGVuYWJsZWRfc3RhdGVzARIAY2FyZGluYWxfZGlyZWN0aW9uAAEdAGNvcm5lcl9hbmRfY2FyZGluYWxfZGlyZWN0aW9uAAEQAGZhY2luZ19kaXJlY3Rpb24BARQAc2l4dGVlbl93YXlfcm90YXRpb24BAAgEAG5hbWUdAG1pbmVjcmFmdDpwbGFjZW1lbnRfZGlyZWN0aW9uBREAeV9yb3RhdGlvbl9vZmZzZXQAAAAAAAoSAHZhbmlsbGFfYmxvY2tfZGF0YQMIAGJsb2NrX2lkGCcAAAgIAG1hdGVyaWFsBABkaXJ0AAoKAGNvbXBvbmVudHMKGQBtaW5lY3JhZnQ6bGlnaHRfZGFtcGVuaW5nAQoAbGlnaHRMZXZlbA8AAAoNAG1lbnVfY2F0ZWdvcnkICABjYXRlZ29yeQwAY29uc3RydWN0aW9uCAUAZ3JvdXAAAAEVAGlzX2hpZGRlbl9pbl9jb21tYW5kcwAAAw0AbW9sYW5nVmVyc2lvbg0AAAAA"
+  },
+  {
+   "name": "minecraft:calcite_pillar"
+  },
+  {
+   "name": "minecraft:purple_wool_stairs"
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "nbt": "CgAACQYAdHJhaXRzCgIAAAAKDgBlbmFibGVkX3N0YXRlcwEKAGJsb2NrX2ZhY2UAAQ0AdmVydGljYWxfaGFsZgEACAQAbmFtZRwAbWluZWNyYWZ0OnBsYWNlbWVudF9wb3NpdGlvbgAJFQBibG9ja3NfdG9fY29ybmVyX3dpdGgAAAAAAAoOAGVuYWJsZWRfc3RhdGVzAR0AY29ybmVyX2FuZF9jYXJkaW5hbF9kaXJlY3Rpb24AARAAZmFjaW5nX2RpcmVjdGlvbgABFABzaXh0ZWVuX3dheV9yb3RhdGlvbgABEgBjYXJkaW5hbF9kaXJlY3Rpb24BAAgEAG5hbWUdAG1pbmVjcmFmdDpwbGFjZW1lbnRfZGlyZWN0aW9uBREAeV9yb3RhdGlvbl9vZmZzZXQAAAAAAAoSAHZhbmlsbGFfYmxvY2tfZGF0YQMIAGJsb2NrX2lkEicAAAgIAG1hdGVyaWFsBABkaXJ0AAoKAGNvbXBvbmVudHMKGQBtaW5lY3JhZnQ6bGlnaHRfZGFtcGVuaW5nAQoAbGlnaHRMZXZlbA8AAAoNAG1lbnVfY2F0ZWdvcnkICABjYXRlZ29yeQwAY29uc3RydWN0aW9uCAUAZ3JvdXAAAAEVAGlzX2hpZGRlbl9pbl9jb21tYW5kcwAAAw0AbW9sYW5nVmVyc2lvbg0AAAAJCgBwcm9wZXJ0aWVzCgEAAAAJBABlbnVtAQIAAAAAAQgEAG5hbWUPAGd0Yl9maXh0dXJlOmxpdAAA"
+  },
+  {
+   "name": "gtb_fixture:plain",
+   "nbt": "CgAAChIAdmFuaWxsYV9ibG9ja19kYXRhAwgAYmxvY2tfaWQZJwAACAgAbWF0ZXJpYWwEAGRpcnQACgoAY29tcG9uZW50cwoZAG1pbmVjcmFmdDpsaWdodF9kYW1wZW5pbmcBCgBsaWdodExldmVsDwAACg0AbWVudV9jYXRlZ29yeQgFAGdyb3VwAAABFQBpc19oaWRkZW5faW5fY29tbWFuZHMACAgAY2F0ZWdvcnkMAGNvbnN0cnVjdGlvbgADDQBtb2xhbmdWZXJzaW9uDQAAAAA="
+  },
+  {
+   "name": "minecraft:light_blue_wool_slab"
+  },
+  {
+   "name": "gtb_fixture:cardinal",
+   "nbt": "CgAACgoAY29tcG9uZW50cwoZAG1pbmVjcmFmdDpsaWdodF9kYW1wZW5pbmcBCgBsaWdodExldmVsDwAACg0AbWVudV9jYXRlZ29yeQgIAGNhdGVnb3J5DABjb25zdHJ1Y3Rpb24IBQBncm91cAAAARUAaXNfaGlkZGVuX2luX2NvbW1hbmRzAAADDQBtb2xhbmdWZXJzaW9uDQAAAAkGAHRyYWl0cwoBAAAACRUAYmxvY2tzX3RvX2Nvcm5lcl93aXRoAAAAAAAKDgBlbmFibGVkX3N0YXRlcwESAGNhcmRpbmFsX2RpcmVjdGlvbgEBHQBjb3JuZXJfYW5kX2NhcmRpbmFsX2RpcmVjdGlvbgABEABmYWNpbmdfZGlyZWN0aW9uAAEUAHNpeHRlZW5fd2F5X3JvdGF0aW9uAAAIBABuYW1lHQBtaW5lY3JhZnQ6cGxhY2VtZW50X2RpcmVjdGlvbgURAHlfcm90YXRpb25fb2Zmc2V0AAA0QwAKEgB2YW5pbGxhX2Jsb2NrX2RhdGEICABtYXRlcmlhbAQAZGlydAMIAGJsb2NrX2lkFicAAAAA"
+  },
+  {
+   "name": "gtb_fixture:multi",
+   "nbt": "CgAAChIAdmFuaWxsYV9ibG9ja19kYXRhAwgAYmxvY2tfaWQVJwAACAgAbWF0ZXJpYWwEAGRpcnQACgoAY29tcG9uZW50cwoZAG1pbmVjcmFmdDpsaWdodF9kYW1wZW5pbmcBCgBsaWdodExldmVsDwAACg0AbWVudV9jYXRlZ29yeQgIAGNhdGVnb3J5DABjb25zdHJ1Y3Rpb24IBQBncm91cAAAARUAaXNfaGlkZGVuX2luX2NvbW1hbmRzAAADDQBtb2xhbmdWZXJzaW9uDQAAAAkGAHRyYWl0cwoBAAAAAQkAZGlyZWN0aW9uAQoOAGVuYWJsZWRfc3RhdGVzAQsAbXVsdGlfYmxvY2sBAAgEAG5hbWUVAG1pbmVjcmFmdDptdWx0aV9ibG9jawEKAHBhcnRfY291bnQDAQ4AcGxhY2VfYmVoYXZpb3IAAAA="
+  }
+ ],
+ "cells": [
+  {
+   "name": "gtb_fixture:plain",
+   "states": {},
+   "networkId": 39639
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "red",
+    "gtb_fixture:level": 0,
+    "gtb_fixture:open": false
+   },
+   "networkId": 15866
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "red",
+    "gtb_fixture:level": 0,
+    "gtb_fixture:open": true
+   },
+   "networkId": 15867
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "red",
+    "gtb_fixture:level": 1,
+    "gtb_fixture:open": false
+   },
+   "networkId": 15868
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "red",
+    "gtb_fixture:level": 1,
+    "gtb_fixture:open": true
+   },
+   "networkId": 15869
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "red",
+    "gtb_fixture:level": 2,
+    "gtb_fixture:open": false
+   },
+   "networkId": 15870
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "red",
+    "gtb_fixture:level": 2,
+    "gtb_fixture:open": true
+   },
+   "networkId": 15871
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "red",
+    "gtb_fixture:level": 3,
+    "gtb_fixture:open": false
+   },
+   "networkId": 15872
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "red",
+    "gtb_fixture:level": 3,
+    "gtb_fixture:open": true
+   },
+   "networkId": 15873
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "green",
+    "gtb_fixture:level": 0,
+    "gtb_fixture:open": false
+   },
+   "networkId": 15874
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "green",
+    "gtb_fixture:level": 0,
+    "gtb_fixture:open": true
+   },
+   "networkId": 15875
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "green",
+    "gtb_fixture:level": 1,
+    "gtb_fixture:open": false
+   },
+   "networkId": 15876
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "green",
+    "gtb_fixture:level": 1,
+    "gtb_fixture:open": true
+   },
+   "networkId": 15877
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "green",
+    "gtb_fixture:level": 2,
+    "gtb_fixture:open": false
+   },
+   "networkId": 15878
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "green",
+    "gtb_fixture:level": 2,
+    "gtb_fixture:open": true
+   },
+   "networkId": 15879
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "green",
+    "gtb_fixture:level": 3,
+    "gtb_fixture:open": false
+   },
+   "networkId": 15880
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "green",
+    "gtb_fixture:level": 3,
+    "gtb_fixture:open": true
+   },
+   "networkId": 15881
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "blue",
+    "gtb_fixture:level": 0,
+    "gtb_fixture:open": false
+   },
+   "networkId": 15882
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "blue",
+    "gtb_fixture:level": 0,
+    "gtb_fixture:open": true
+   },
+   "networkId": 15883
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "blue",
+    "gtb_fixture:level": 1,
+    "gtb_fixture:open": false
+   },
+   "networkId": 15884
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "blue",
+    "gtb_fixture:level": 1,
+    "gtb_fixture:open": true
+   },
+   "networkId": 15885
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "blue",
+    "gtb_fixture:level": 2,
+    "gtb_fixture:open": false
+   },
+   "networkId": 15886
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "blue",
+    "gtb_fixture:level": 2,
+    "gtb_fixture:open": true
+   },
+   "networkId": 15887
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "blue",
+    "gtb_fixture:level": 3,
+    "gtb_fixture:open": false
+   },
+   "networkId": 15888
+  },
+  {
+   "name": "gtb_fixture:explicit",
+   "states": {
+    "gtb_fixture:kind": "blue",
+    "gtb_fixture:level": 3,
+    "gtb_fixture:open": true
+   },
+   "networkId": 15889
+  },
+  {
+   "name": "gtb_fixture:cardinal",
+   "states": {
+    "minecraft:cardinal_direction": "south"
+   },
+   "networkId": 15845
+  },
+  {
+   "name": "gtb_fixture:cardinal",
+   "states": {
+    "minecraft:cardinal_direction": "west"
+   },
+   "networkId": 15846
+  },
+  {
+   "name": "gtb_fixture:cardinal",
+   "states": {
+    "minecraft:cardinal_direction": "north"
+   },
+   "networkId": 15847
+  },
+  {
+   "name": "gtb_fixture:cardinal",
+   "states": {
+    "minecraft:cardinal_direction": "east"
+   },
+   "networkId": 15848
+  },
+  {
+   "name": "gtb_fixture:facing",
+   "states": {
+    "minecraft:facing_direction": "down"
+   },
+   "networkId": 17125
+  },
+  {
+   "name": "gtb_fixture:facing",
+   "states": {
+    "minecraft:facing_direction": "up"
+   },
+   "networkId": 17126
+  },
+  {
+   "name": "gtb_fixture:facing",
+   "states": {
+    "minecraft:facing_direction": "south"
+   },
+   "networkId": 17128
+  },
+  {
+   "name": "gtb_fixture:facing",
+   "states": {
+    "minecraft:facing_direction": "north"
+   },
+   "networkId": 17127
+  },
+  {
+   "name": "gtb_fixture:facing",
+   "states": {
+    "minecraft:facing_direction": "west"
+   },
+   "networkId": 17129
+  },
+  {
+   "name": "gtb_fixture:facing",
+   "states": {
+    "minecraft:facing_direction": "east"
+   },
+   "networkId": 17130
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 0
+   },
+   "networkId": 2512
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 1
+   },
+   "networkId": 2513
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 2
+   },
+   "networkId": 2514
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 3
+   },
+   "networkId": 2515
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 4
+   },
+   "networkId": 2516
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 5
+   },
+   "networkId": 2517
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 6
+   },
+   "networkId": 2518
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 7
+   },
+   "networkId": 2519
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 8
+   },
+   "networkId": 2520
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 9
+   },
+   "networkId": 2521
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 10
+   },
+   "networkId": 2522
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 11
+   },
+   "networkId": 2523
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 12
+   },
+   "networkId": 2524
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 13
+   },
+   "networkId": 2525
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 14
+   },
+   "networkId": 2526
+  },
+  {
+   "name": "gtb_fixture:rotation",
+   "states": {
+    "minecraft:sixteen_way_rotation": 15
+   },
+   "networkId": 2527
+  },
+  {
+   "name": "gtb_fixture:placement",
+   "states": {
+    "minecraft:block_face": "down",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 23900
+  },
+  {
+   "name": "gtb_fixture:placement",
+   "states": {
+    "minecraft:block_face": "down",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 23906
+  },
+  {
+   "name": "gtb_fixture:placement",
+   "states": {
+    "minecraft:block_face": "up",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 23901
+  },
+  {
+   "name": "gtb_fixture:placement",
+   "states": {
+    "minecraft:block_face": "up",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 23907
+  },
+  {
+   "name": "gtb_fixture:placement",
+   "states": {
+    "minecraft:block_face": "south",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 23903
+  },
+  {
+   "name": "gtb_fixture:placement",
+   "states": {
+    "minecraft:block_face": "south",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 23909
+  },
+  {
+   "name": "gtb_fixture:placement",
+   "states": {
+    "minecraft:block_face": "north",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 23902
+  },
+  {
+   "name": "gtb_fixture:placement",
+   "states": {
+    "minecraft:block_face": "north",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 23908
+  },
+  {
+   "name": "gtb_fixture:placement",
+   "states": {
+    "minecraft:block_face": "west",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 23904
+  },
+  {
+   "name": "gtb_fixture:placement",
+   "states": {
+    "minecraft:block_face": "west",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 23910
+  },
+  {
+   "name": "gtb_fixture:placement",
+   "states": {
+    "minecraft:block_face": "east",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 23905
+  },
+  {
+   "name": "gtb_fixture:placement",
+   "states": {
+    "minecraft:block_face": "east",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 23911
+  },
+  {
+   "name": "gtb_fixture:directions",
+   "states": {
+    "minecraft:block_face": "down",
+    "minecraft:cardinal_direction": "south",
+    "minecraft:facing_direction": "down",
+    "minecraft:sixteen_way_rotation": 0,
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 8087
+  },
+  {
+   "name": "gtb_fixture:directions",
+   "states": {
+    "minecraft:block_face": "east",
+    "minecraft:cardinal_direction": "east",
+    "minecraft:facing_direction": "east",
+    "minecraft:sixteen_way_rotation": 15,
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 12694
+  },
+  {
+   "name": "gtb_fixture:directions",
+   "states": {
+    "minecraft:block_face": "up",
+    "minecraft:cardinal_direction": "south",
+    "minecraft:facing_direction": "down",
+    "minecraft:sixteen_way_rotation": 0,
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 8088
+  },
+  {
+   "name": "gtb_fixture:directions",
+   "states": {
+    "minecraft:block_face": "down",
+    "minecraft:cardinal_direction": "west",
+    "minecraft:facing_direction": "down",
+    "minecraft:sixteen_way_rotation": 0,
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 8099
+  },
+  {
+   "name": "gtb_fixture:directions",
+   "states": {
+    "minecraft:block_face": "down",
+    "minecraft:cardinal_direction": "south",
+    "minecraft:facing_direction": "up",
+    "minecraft:sixteen_way_rotation": 0,
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 8135
+  },
+  {
+   "name": "gtb_fixture:directions",
+   "states": {
+    "minecraft:block_face": "down",
+    "minecraft:cardinal_direction": "south",
+    "minecraft:facing_direction": "down",
+    "minecraft:sixteen_way_rotation": 1,
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 8375
+  },
+  {
+   "name": "gtb_fixture:directions",
+   "states": {
+    "minecraft:block_face": "down",
+    "minecraft:cardinal_direction": "south",
+    "minecraft:facing_direction": "down",
+    "minecraft:sixteen_way_rotation": 0,
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 8093
+  },
+  {
+   "name": "gtb_fixture:shared",
+   "states": {
+    "gtb_fixture:alpha": 0,
+    "gtb_fixture:kind": "red",
+    "gtb_fixture:level": 0,
+    "gtb_fixture:open": false
+   },
+   "networkId": 22551
+  },
+  {
+   "name": "gtb_fixture:shared",
+   "states": {
+    "gtb_fixture:alpha": 1,
+    "gtb_fixture:kind": "blue",
+    "gtb_fixture:level": 5,
+    "gtb_fixture:open": true
+   },
+   "networkId": 22622
+  },
+  {
+   "name": "gtb_fixture:shared",
+   "states": {
+    "gtb_fixture:alpha": 1,
+    "gtb_fixture:kind": "red",
+    "gtb_fixture:level": 0,
+    "gtb_fixture:open": false
+   },
+   "networkId": 22587
+  },
+  {
+   "name": "gtb_fixture:shared",
+   "states": {
+    "gtb_fixture:alpha": 0,
+    "gtb_fixture:kind": "green",
+    "gtb_fixture:level": 0,
+    "gtb_fixture:open": false
+   },
+   "networkId": 22563
+  },
+  {
+   "name": "gtb_fixture:shared",
+   "states": {
+    "gtb_fixture:alpha": 0,
+    "gtb_fixture:kind": "red",
+    "gtb_fixture:level": 1,
+    "gtb_fixture:open": false
+   },
+   "networkId": 22553
+  },
+  {
+   "name": "gtb_fixture:shared",
+   "states": {
+    "gtb_fixture:alpha": 0,
+    "gtb_fixture:kind": "red",
+    "gtb_fixture:level": 0,
+    "gtb_fixture:open": true
+   },
+   "networkId": 22552
+  },
+  {
+   "name": "gtb_fixture:corner",
+   "states": {
+    "minecraft:cardinal_direction": "south",
+    "minecraft:corner": "none"
+   },
+   "networkId": 20389
+  },
+  {
+   "name": "gtb_fixture:corner",
+   "states": {
+    "minecraft:cardinal_direction": "west",
+    "minecraft:corner": "none"
+   },
+   "networkId": 20390
+  },
+  {
+   "name": "gtb_fixture:corner",
+   "states": {
+    "minecraft:cardinal_direction": "north",
+    "minecraft:corner": "none"
+   },
+   "networkId": 20391
+  },
+  {
+   "name": "gtb_fixture:corner",
+   "states": {
+    "minecraft:cardinal_direction": "east",
+    "minecraft:corner": "none"
+   },
+   "networkId": 20392
+  },
+  {
+   "name": "gtb_fixture:connection",
+   "states": {
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": false
+   },
+   "networkId": 4518
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": false,
+    "minecraft:cardinal_direction": "south",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 25546
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": false,
+    "minecraft:cardinal_direction": "south",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 25547
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": false,
+    "minecraft:cardinal_direction": "west",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 25548
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": false,
+    "minecraft:cardinal_direction": "west",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 25549
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": false,
+    "minecraft:cardinal_direction": "north",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 25550
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": false,
+    "minecraft:cardinal_direction": "north",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 25551
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": false,
+    "minecraft:cardinal_direction": "east",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 25552
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": false,
+    "minecraft:cardinal_direction": "east",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 25553
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": true,
+    "minecraft:cardinal_direction": "south",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 25554
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": true,
+    "minecraft:cardinal_direction": "south",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 25555
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": true,
+    "minecraft:cardinal_direction": "west",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 25556
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": true,
+    "minecraft:cardinal_direction": "west",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 25557
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": true,
+    "minecraft:cardinal_direction": "north",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 25558
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": true,
+    "minecraft:cardinal_direction": "north",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 25559
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": true,
+    "minecraft:cardinal_direction": "east",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 25560
+  },
+  {
+   "name": "gtb_fixture:mixed",
+   "states": {
+    "gtb_fixture:lit": true,
+    "minecraft:cardinal_direction": "east",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 25561
+  },
+  {
+   "name": "minecraft:stone",
+   "states": {},
+   "networkId": 3540
+  },
+  {
+   "name": "minecraft:gold_block",
+   "states": {},
+   "networkId": 2192
+  },
+  {
+   "name": "minecraft:diamond_block",
+   "states": {},
+   "networkId": 2058
+  },
+  {
+   "name": "minecraft:glass",
+   "states": {},
+   "networkId": 23669
+  },
+  {
+   "name": "minecraft:obsidian",
+   "states": {},
+   "networkId": 2810
+  },
+  {
+   "name": "minecraft:bookshelf",
+   "states": {},
+   "networkId": 24670
+  },
+  {
+   "name": "minecraft:snow_bricks",
+   "states": {},
+   "networkId": 2557
+  },
+  {
+   "name": "minecraft:bedrock",
+   "states": {
+    "infiniburn_bit": false
+   },
+   "networkId": 25569
+  },
+  {
+   "name": "minecraft:bedrock",
+   "states": {
+    "infiniburn_bit": true
+   },
+   "networkId": 25570
+  },
+  {
+   "name": "minecraft:hay_block",
+   "states": {
+    "deprecated": 0,
+    "pillar_axis": "x"
+   },
+   "networkId": 3764
+  },
+  {
+   "name": "minecraft:hay_block",
+   "states": {
+    "deprecated": 0,
+    "pillar_axis": "y"
+   },
+   "networkId": 3760
+  },
+  {
+   "name": "minecraft:hay_block",
+   "states": {
+    "deprecated": 0,
+    "pillar_axis": "z"
+   },
+   "networkId": 3768
+  },
+  {
+   "name": "gtb_fixture:connection",
+   "states": {
+    "minecraft:connection_east": true,
+    "minecraft:connection_north": true,
+    "minecraft:connection_south": true,
+    "minecraft:connection_west": true
+   },
+   "networkId": 4533
+  },
+  {
+   "name": "gtb_fixture:connection",
+   "states": {
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": true
+   },
+   "networkId": 4526
+  },
+  {
+   "name": "gtb_fixture:connection",
+   "states": {
+    "minecraft:connection_east": true,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": false
+   },
+   "networkId": 4520
+  },
+  {
+   "name": "gtb_fixture:connection",
+   "states": {
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": true,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": false
+   },
+   "networkId": 4519
+  },
+  {
+   "name": "gtb_fixture:connection",
+   "states": {
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": true,
+    "minecraft:connection_west": false
+   },
+   "networkId": 4522
+  },
+  {
+   "name": "gtb_fixture:multi",
+   "states": {
+    "minecraft:multi_block_part": 0
+   },
+   "networkId": 23475
+  },
+  {
+   "name": "gtb_fixture:multi",
+   "states": {
+    "minecraft:multi_block_part": 1
+   },
+   "networkId": 23476
+  },
+  {
+   "name": "gtb_fixture:multi",
+   "states": {
+    "minecraft:multi_block_part": 2
+   },
+   "networkId": 23477
+  },
+  {
+   "name": "gtb_fixture:multi_turned",
+   "states": {
+    "minecraft:cardinal_direction": "west",
+    "minecraft:multi_block_part": 0
+   },
+   "networkId": 16201
+  },
+  {
+   "name": "gtb_fixture:multi_turned",
+   "states": {
+    "minecraft:cardinal_direction": "west",
+    "minecraft:multi_block_part": 1
+   },
+   "networkId": 16202
+  },
+  {
+   "name": "gtb_fixture:joints",
+   "states": {
+    "minecraft:cardinal_direction": "south",
+    "minecraft:connection_east": true,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": false,
+    "minecraft:corner": "none",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 38775
+  },
+  {
+   "name": "gtb_fixture:joints",
+   "states": {
+    "minecraft:cardinal_direction": "south",
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": true,
+    "minecraft:corner": "none",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 38781
+  },
+  {
+   "name": "gtb_fixture:joints",
+   "states": {
+    "minecraft:cardinal_direction": "west",
+    "minecraft:connection_east": true,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": false,
+    "minecraft:corner": "none",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 38807
+  },
+  {
+   "name": "gtb_fixture:joints",
+   "states": {
+    "minecraft:cardinal_direction": "west",
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": true,
+    "minecraft:corner": "none",
+    "minecraft:vertical_half": "bottom"
+   },
+   "networkId": 38813
+  },
+  {
+   "name": "gtb_fixture:joints",
+   "states": {
+    "minecraft:cardinal_direction": "south",
+    "minecraft:connection_east": true,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": false,
+    "minecraft:corner": "none",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 38791
+  },
+  {
+   "name": "gtb_fixture:joints",
+   "states": {
+    "minecraft:cardinal_direction": "south",
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": true,
+    "minecraft:corner": "none",
+    "minecraft:vertical_half": "top"
+   },
+   "networkId": 38797
+  },
+  {
+   "name": "gtb_fixture:links",
+   "states": {
+    "minecraft:block_face": "down",
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": true,
+    "minecraft:connection_west": false,
+    "minecraft:facing_direction": "down",
+    "minecraft:sixteen_way_rotation": 0
+   },
+   "networkId": 28215
+  },
+  {
+   "name": "gtb_fixture:links",
+   "states": {
+    "minecraft:block_face": "down",
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": true,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": false,
+    "minecraft:facing_direction": "down",
+    "minecraft:sixteen_way_rotation": 0
+   },
+   "networkId": 28212
+  },
+  {
+   "name": "gtb_fixture:links",
+   "states": {
+    "minecraft:block_face": "down",
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": true,
+    "minecraft:connection_west": false,
+    "minecraft:facing_direction": "up",
+    "minecraft:sixteen_way_rotation": 0
+   },
+   "networkId": 28311
+  },
+  {
+   "name": "gtb_fixture:links",
+   "states": {
+    "minecraft:block_face": "down",
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": true,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": false,
+    "minecraft:facing_direction": "up",
+    "minecraft:sixteen_way_rotation": 0
+   },
+   "networkId": 28308
+  },
+  {
+   "name": "gtb_fixture:links",
+   "states": {
+    "minecraft:block_face": "down",
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": true,
+    "minecraft:connection_west": false,
+    "minecraft:facing_direction": "down",
+    "minecraft:sixteen_way_rotation": 1
+   },
+   "networkId": 28791
+  },
+  {
+   "name": "gtb_fixture:links",
+   "states": {
+    "minecraft:block_face": "down",
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": true,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": false,
+    "minecraft:facing_direction": "down",
+    "minecraft:sixteen_way_rotation": 1
+   },
+   "networkId": 28788
+  },
+  {
+   "name": "gtb_fixture:links",
+   "states": {
+    "minecraft:block_face": "up",
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": false,
+    "minecraft:connection_south": true,
+    "minecraft:connection_west": false,
+    "minecraft:facing_direction": "down",
+    "minecraft:sixteen_way_rotation": 0
+   },
+   "networkId": 28231
+  },
+  {
+   "name": "gtb_fixture:links",
+   "states": {
+    "minecraft:block_face": "up",
+    "minecraft:connection_east": false,
+    "minecraft:connection_north": true,
+    "minecraft:connection_south": false,
+    "minecraft:connection_west": false,
+    "minecraft:facing_direction": "down",
+    "minecraft:sixteen_way_rotation": 0
+   },
+   "networkId": 28228
+  },
+  {
+   "name": "gtb_fixture:corner",
+   "states": {
+    "minecraft:cardinal_direction": "west",
+    "minecraft:corner": "none"
+   },
+   "networkId": 20390
+  },
+  {
+   "name": "gtb_fixture:corner",
+   "states": {
+    "minecraft:cardinal_direction": "south",
+    "minecraft:corner": "outer_right"
+   },
+   "networkId": 20405
+  },
+  {
+   "name": "gtb_fixture:corner",
+   "states": {
+    "minecraft:cardinal_direction": "west",
+    "minecraft:corner": "none"
+   },
+   "networkId": 20390
+  },
+  {
+   "name": "gtb_fixture:corner",
+   "states": {
+    "minecraft:cardinal_direction": "south",
+    "minecraft:corner": "inner_right"
+   },
+   "networkId": 20397
+  },
+  {
+   "name": "gtb_fixture:corner",
+   "states": {
+    "minecraft:cardinal_direction": "east",
+    "minecraft:corner": "none"
+   },
+   "networkId": 20392
+  },
+  {
+   "name": "gtb_fixture:corner",
+   "states": {
+    "minecraft:cardinal_direction": "south",
+    "minecraft:corner": "outer_left"
+   },
+   "networkId": 20401
+  },
+  {
+   "name": "gtb_fixture:corner",
+   "states": {
+    "minecraft:cardinal_direction": "east",
+    "minecraft:corner": "none"
+   },
+   "networkId": 20392
+  },
+  {
+   "name": "gtb_fixture:corner",
+   "states": {
+    "minecraft:cardinal_direction": "south",
+    "minecraft:corner": "inner_left"
+   },
+   "networkId": 20393
+  }
+ ]
+}
