@@ -153,3 +153,12 @@
   run end (`ECONNREFUSED`). When the hub serves the built app, hand `AppDir` to
   `http.FileServer`: a root handler that 404s anything but `/` never serves
   `/assets/*`, and a blank page reads as a stream failure.
+- `gotestbds env` (package `gotestbds/env`) runs one BDS, world and bot per name
+  under a detached supervisor process, which holds the server's stdin because BDS
+  must never see the end of its input. Every server also binds 19132/19133 while
+  `enable-lan-visibility` is on, whatever `server-port` says, so a second server
+  on the machine needs it off. Processes are recorded with their start time and
+  never matched by id alone. Children die with the supervisor (parent-death
+  signal on Linux, a kill-on-close job on Windows). Only files BDS never writes
+  may be hard-linked from the shared download, and on Windows not the executable:
+  no link to a running program can be deleted there.
