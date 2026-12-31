@@ -145,7 +145,7 @@ export interface HoverFormButton {
   ms: number;
 }
 
-/** Interact uses the item currently held by the Actor. */
+/** Interact presses the use button once, as a player does. It clicks the block or entity the bot looks at. If nothing takes that click, or nothing is in reach, it uses the held item in the air. */
 export interface Interact {}
 
 /** InteractWithBlock uses the held item on a block at the given position. */
