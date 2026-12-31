@@ -382,7 +382,10 @@ when its issue is closed.
   under a detached supervisor process, which holds the server's stdin because BDS
   must never see the end of its input. Every server also binds 19132/19133 while
   `enable-lan-visibility` is on, whatever `server-port` says, so a second server
-  on the machine needs it off. Processes are recorded with their start time and
+  on the machine needs it off. BDS writes `Server started` even when it could not
+  open its port, and names no error, so `env` dials the port before the bot does.
+  Linux holds a port for a minute after its last connection: Go's `net.Listen` gets
+  it anyway, BDS does not. Processes are recorded with their start time and
   never matched by id alone. Children die with the supervisor (parent-death
   signal on Linux, a kill-on-close job on Windows). Only files BDS never writes
   may be hard-linked from the shared download, and on Windows not the executable:

@@ -272,6 +272,25 @@ func TestUpFailuresLeaveNothingBehind(t *testing.T) {
 	}
 }
 
+func TestBotWaitsForTheServerPort(t *testing.T) {
+	s := newSandbox(t)
+	port := func(value string) func(*UpOptions) {
+		return func(o *UpOptions) { o.Properties = []Property{{"fake-port", value}} }
+	}
+	s.mustUp(t, "late", port("late"))
+
+	_, err := s.up("closed", port("closed"))
+	if err == nil {
+		t.Fatal("the environment came up without a server port")
+	}
+	if !strings.Contains(err.Error(), "not of a pack") {
+		t.Errorf("the error does not say whose fault it is: %v", err)
+	}
+	if strings.Contains(err.Error(), "bot.log") {
+		t.Errorf("the bot was sent to a closed port: %v", err)
+	}
+}
+
 func TestNameIsTakenUntilDown(t *testing.T) {
 	s := newSandbox(t)
 	first := s.mustUp(t, "same")

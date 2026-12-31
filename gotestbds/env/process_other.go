@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"syscall"
 )
 
 // Mojang ships the dedicated server for Linux and Windows only. This file keeps
@@ -25,3 +26,5 @@ func tieToParent(*exec.Cmd)         {}
 func ownChildren() error            { return errUnsupported }
 func askToExit(p *os.Process) error { return p.Kill() }
 func lockFile(*os.File) error       { return errUnsupported }
+
+func bindLikeBDS(string, string, syscall.RawConn) error { return nil }
