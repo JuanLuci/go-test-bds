@@ -10,6 +10,7 @@ import (
 
 const (
 	collisionComponent = "minecraft:collision_box"
+	selectionComponent = "minecraft:selection_box"
 	transformComponent = "minecraft:transformation"
 )
 
@@ -20,35 +21,10 @@ const (
 // @param state The state the block is in.
 // @returns the boxes, and false when the definition cannot be evaluated.
 func BlockCollision(entry protocol.BlockEntry, state BlockState) ([]cube.BBox, bool) {
-	collision, transform := map[string]any{}, map[string]any{}
-	apply := func(from any) {
-		comps, _ := asMap(from)
-		if c, ok := asMap(comps[collisionComponent]); ok {
-			collision = c
-		}
-		if t, ok := asMap(comps[transformComponent]); ok {
-			transform = t
-		}
+	collision, transform, ok := shapeComponents(entry, state, collisionComponent)
+	if !ok {
+		return nil, false
 	}
-	apply(entry.Properties["components"])
-	perms, _ := mapSlice(entry.Properties, "permutations")
-	for _, p := range perms {
-		perm, _ := asMap(p)
-		comps, _ := asMap(perm["components"])
-		if comps[collisionComponent] == nil && comps[transformComponent] == nil {
-			continue
-		}
-		condition, _ := mapString(perm, "condition")
-		holds, err := evalCondition(condition, state.Properties)
-		if err != nil {
-			return nil, false
-		}
-		// The last permutation that holds wins.
-		if holds {
-			apply(comps)
-		}
-	}
-
 	if enabled, ok := mapBool(collision, "enabled"); ok && !enabled {
 		return nil, true
 	}
@@ -72,6 +48,71 @@ func BlockCollision(entry protocol.BlockEntry, state BlockState) ([]cube.BBox, b
 		boxes[i] = transformBox(boxes[i], transform)
 	}
 	return boxes, true
+}
+
+// BlockSelection returns the boxes of a custom block that a click can hit, in
+// block-local space. There is one at most, and none for a block that clicks pass
+// through.
+//
+// @param entry The block's definition as the server sent it.
+// @param state The state the block is in.
+// @returns the boxes, and false when the definition cannot be evaluated.
+func BlockSelection(entry protocol.BlockEntry, state BlockState) ([]cube.BBox, bool) {
+	selection, transform, ok := shapeComponents(entry, state, selectionComponent)
+	if !ok {
+		return nil, false
+	}
+	if enabled, ok := mapBool(selection, "enabled"); ok && !enabled {
+		return nil, true
+	}
+	box := cube.Box(0, 0, 0, 1, 1, 1)
+	if len(selection) != 0 {
+		def := decodeSelectionBox(selection)
+		at := func(axis int) (from, to float64) {
+			return float64(def.Origin[axis]) / 16, float64(def.Origin[axis]+def.Size[axis]) / 16
+		}
+		x0, x1 := at(0)
+		y0, y1 := at(1)
+		z0, z1 := at(2)
+		// Unlike a collision box, this one comes as the pack has it: around the
+		// middle of the block, with X the other way round.
+		box = cube.Box(0.5-x1, y0, 0.5+z0, 0.5-x0, y1, 0.5+z1)
+	}
+	return []cube.BBox{transformBox(box, transform)}, true
+}
+
+// shapeComponents returns a component and the transformation of a custom block in
+// the given state, and false when a condition cannot be evaluated.
+func shapeComponents(entry protocol.BlockEntry, state BlockState, name string) (shape, transform map[string]any, ok bool) {
+	shape, transform = map[string]any{}, map[string]any{}
+	apply := func(from any) {
+		comps, _ := asMap(from)
+		if c, ok := asMap(comps[name]); ok {
+			shape = c
+		}
+		if t, ok := asMap(comps[transformComponent]); ok {
+			transform = t
+		}
+	}
+	apply(entry.Properties["components"])
+	perms, _ := mapSlice(entry.Properties, "permutations")
+	for _, p := range perms {
+		perm, _ := asMap(p)
+		comps, _ := asMap(perm["components"])
+		if comps[name] == nil && comps[transformComponent] == nil {
+			continue
+		}
+		condition, _ := mapString(perm, "condition")
+		holds, err := evalCondition(condition, state.Properties)
+		if err != nil {
+			return nil, nil, false
+		}
+		// The last permutation that holds wins.
+		if holds {
+			apply(comps)
+		}
+	}
+	return shape, transform, true
 }
 
 // transformBox turns and moves a box like minecraft:transformation does. BDS

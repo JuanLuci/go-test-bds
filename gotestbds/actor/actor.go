@@ -415,9 +415,25 @@ func (a *Actor) LookAt(point mgl64.Vec3) {
 	}
 }
 
-// LookAtBlock makes Actor look at the block position passed.
+// LookAtBlock makes Actor look at the block position: at its centre, or at the
+// shape of the block when that is not in the way.
 func (a *Actor) LookAtBlock(pos cube.Pos) {
-	a.LookAt(pos.Vec3Centre())
+	eyes, target := a.EyePos(), pos.Vec3Centre()
+	bl := a.world.Block(pos)
+	hits := func(at mgl64.Vec3) bool {
+		_, ok := trace.BlockIntercept(pos, a.world, bl, eyes, eyes.Add(at.Sub(eyes).Mul(2)))
+		return ok
+	}
+	if !hits(target) {
+		for _, box := range bl.Model().BBox(pos, a.world) {
+			centre := box.Min().Add(box.Max()).Mul(0.5).Add(pos.Vec3())
+			if hits(centre) {
+				target = centre
+				break
+			}
+		}
+	}
+	a.LookAt(target)
 }
 
 // LookAtEntity makes Actor look at the entity passed.
@@ -986,7 +1002,11 @@ func (a *Actor) AbleToInteractWithBlock(bl w.Block, pos cube.Pos) (clickPos mgl6
 
 	var distanceSquared = math.MaxFloat64
 	var resultPos mgl64.Vec3
-	for _, box := range bl.Model().BBox(pos, a.world) {
+	boxes := bl.Model().BBox(pos, a.world)
+	if _, custom := bl.(world.UnknownBlock); custom && len(boxes) == 0 {
+		return mgl64.Vec3{}, fmt.Errorf("the block at %v cannot be selected: its minecraft:selection_box is off", pos)
+	}
+	for _, box := range boxes {
 		p := mcmath.NearestPosOnBox(box.Translate(pos.Vec3()), eyePos)
 		l := p.Sub(eyePos).LenSqr()
 		if distanceSquared > l {

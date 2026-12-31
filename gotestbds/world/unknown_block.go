@@ -22,12 +22,12 @@ var unknownBlockHash = block.NextHash()
 // void.
 //
 // So an undecodable block is solid. The server's definition of an add-on's block
-// says what it collides with, and CollisionBoxes has that when it could be read.
-// To whoever clicks on it, the block remains a full cube.
+// says what it collides with and where it can be clicked. CollisionBoxes and
+// Model have that when it could be read.
 type UnknownBlock struct {
-	// collision is nil when the shape is not known. It is a pointer so that
-	// blocks can still be compared.
-	collision *[]cube.BBox
+	// collision and selection are nil when the shape is not known. They are
+	// pointers so that blocks can still be compared.
+	collision, selection *[]cube.BBox
 }
 
 // CollisionBoxes returns what the block collides with, in block-local space, and
@@ -52,9 +52,13 @@ func (UnknownBlock) Hash() (uint64, uint64) {
 	return unknownBlockHash, 0
 }
 
-// Model returns a full cube, which is what makes the block stand up.
-func (UnknownBlock) Model() world.BlockModel {
-	return model.Solid{}
+// Model returns what a click can hit, which is a full cube unless the server says
+// otherwise. What the block collides with is in CollisionBoxes.
+func (b UnknownBlock) Model() world.BlockModel {
+	if b.selection == nil {
+		return model.Solid{}
+	}
+	return boxModel{boxes: b.selection}
 }
 
 // Walkable returns the block with a model of what it collides with, for code that
@@ -69,14 +73,14 @@ func (b UnknownBlock) Walkable() world.Block {
 type walkableBlock struct{ UnknownBlock }
 
 // Model ...
-func (b walkableBlock) Model() world.BlockModel { return collisionModel{boxes: b.collision} }
+func (b walkableBlock) Model() world.BlockModel { return boxModel{boxes: b.collision} }
 
-type collisionModel struct{ boxes *[]cube.BBox }
+type boxModel struct{ boxes *[]cube.BBox }
 
 // BBox ...
-func (m collisionModel) BBox(cube.Pos, world.BlockSource) []cube.BBox { return *m.boxes }
+func (m boxModel) BBox(cube.Pos, world.BlockSource) []cube.BBox { return *m.boxes }
 
 // FaceSolid is only true for a full cube.
-func (m collisionModel) FaceSolid(cube.Pos, cube.Face, world.BlockSource) bool {
+func (m boxModel) FaceSolid(cube.Pos, cube.Face, world.BlockSource) bool {
 	return slices.Contains(*m.boxes, cube.Box(0, 0, 0, 1, 1, 1))
 }

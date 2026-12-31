@@ -643,7 +643,7 @@ func (a *Actor) tickNavigating() {
 		look[1] = pos.Y()
 	}
 	pitch := a.Rotation().Pitch()
-	a.LookAtBlock(look)
+	a.LookAt(look.Vec3Centre())
 	previousPosition := a.Position()
 	a.navMoveAttempts++
 	if !a.MoveRawInput(input, cube.Rotation{0, pitch - a.Rotation().Pitch()}) {
