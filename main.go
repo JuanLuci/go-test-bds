@@ -224,13 +224,17 @@ func main() {
 // @param logger Logger, tagged with the bot's name for this bot's records.
 // @returns nil once the bot disconnects cleanly, or the error that stopped it.
 func runBot(ctx context.Context, config Config, name string, logger *slog.Logger, hub *viewer.Hub, fleet *gotestbds.Fleet) error {
+	identity := uuid.NewSHA1(botIdentityNamespace, []byte(name)).String()
 	dialer := minecraft.Dialer{
 		// No TokenSource: these are offline identities. The server must
 		// accept unauthenticated clients (BDS `online-mode=false`).
 		IdentityData: login.IdentityData{
 			DisplayName: name,
-			Identity:    uuid.NewSHA1(botIdentityNamespace, []byte(name)).String(),
+			Identity:    identity,
 		},
+		// BDS files an offline player's data under this ID, not under Identity.
+		// Left empty, the dialer picks a random one for every connection.
+		ClientData: login.ClientData{SelfSignedID: identity},
 		// Packet decode failures close the connection; without this they vanish.
 		ErrorLog: logger.With("bot", name),
 		// A wide viewer radius asks for hundreds of subchunks at once and BDS
