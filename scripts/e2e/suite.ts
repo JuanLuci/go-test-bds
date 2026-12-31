@@ -611,5 +611,50 @@ export const protocolSuite: TestSuite = defineSuite({
         );
       },
     },
+    {
+      name: "the bot mines a block like a player",
+      async run(ctx) {
+        const { player } = ctx.bot;
+        const before = player.location;
+        const mode = player.getGameMode();
+        const x = Math.floor(before.x);
+        const z = Math.floor(before.z);
+        const y = 200;
+        const floor = new BlockVolume(
+          { x: x - 1, y: y - 1, z: z - 1 },
+          { x: x + 1, y: y - 1, z: z + 3 },
+        );
+        const place = { x, y, z: z + 2 };
+        const setBlock = (type: string) =>
+          player.dimension.setBlockType(place, type);
+        const block = () => player.dimension.getBlock(place)?.typeId;
+        player.dimension.fillBlocks(floor, "minecraft:stone");
+        ctx.track(() => {
+          player.setGameMode(mode);
+          player.teleport(before);
+          setBlock("minecraft:air");
+          player.dimension.fillBlocks(floor, "minecraft:air");
+        });
+        player.setGameMode(GameMode.Survival);
+        player.teleport({ x: x + 0.5, y, z: z + 0.5 });
+
+        const mine = async () => {
+          setBlock("minecraft:dirt");
+          await sleep(seconds(1));
+          await ctx.bot.lookAt({ x: x + 0.5, y: y + 0.5, z: z + 2.5 });
+          await ctx.bot.breakBlock(place);
+          await assertEventually(() => block() === "minecraft:air", {
+            timeoutMs: seconds(2),
+            description: "the server to break the dirt",
+          });
+        };
+
+        // The server goes on mining at the place until the bot lets go.
+        await mine();
+        setBlock("minecraft:dirt");
+        await sleep(seconds(2));
+        assertEquals(block(), "minecraft:dirt", "block put back by a script");
+      },
+    },
   ],
 });

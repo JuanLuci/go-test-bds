@@ -2,6 +2,7 @@ package actor
 
 import (
 	"github.com/df-mc/dragonfly/server/block/cube"
+	"github.com/df-mc/dragonfly/server/world"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/entity"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/internal"
 	"github.com/smell-of-curry/go-test-bds/gotestbds/inventory"
@@ -21,10 +22,13 @@ type actorData struct {
 	itemNames internal.ItemNames
 
 	breakingBlock bool
+	breaking      world.Block
 	breakingPos   cube.Pos
 	breakingTick  int
 	abortBreaking bool
 	customMining  *customMiningState
+	// brokenPos is where the server still has to be told to stop mining.
+	brokenPos *cube.Pos
 
 	chunkRadius   int
 	loadingCenter cube.Pos

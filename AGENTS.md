@@ -231,6 +231,10 @@ when its issue is closed.
   names, and every inventory and entity decodes its items with it. An item that only
   the server knows becomes an `AddonItem`: it has a name, but is no tool, food or
   block.
+- BDS counts the mining itself: from `StartBreak` it goes on at that place, breaks the
+  block when it is due, and then the next block that appears there, until
+  `AbortBreak`. So every break ends with one. With a tool whose speed the bot does not
+  know, the block is gone before the bot expects it.
 - A sub-chunk request answered `SubChunkResultSuccessAllAir` carries **no
   payload**, so a decode loop that skips every non-`Success` entry never retires
   it, the column's pending count never reaches zero, and every column with sky
