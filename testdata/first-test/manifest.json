@@ -1,0 +1,29 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "My add-on tests",
+    "description": "Tests an add-on from another pack in the same world.",
+    "uuid": "6e1b1a55-7f0c-4e0b-9a5e-3a4f0b7d2c61",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 26, 70]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "0c9d4f0e-52c3-4b7e-8c1b-6f2a9d1e7b34",
+      "version": [1, 0, 0],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "beta"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "beta"
+    }
+  ]
+}

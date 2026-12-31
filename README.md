@@ -165,6 +165,9 @@ assertEquals(next.buttonCount, page.buttons?.length);
 
 ## Run it
 
+New here? [Test an add-on in ten minutes](AGENTS.md#test-an-add-on-in-ten-minutes) goes
+from an empty folder to a passing test, also in GitHub Actions.
+
 Start the bot against BDS, not against a proxy:
 
 ```bash
@@ -217,7 +220,7 @@ logs. `env` gives each one its own BDS, fresh world and bot, on ports it picks
 itself, and returns once the server has seen the bot join:
 
 ```bash
-go build -o bin/gotestbds .
+go build -o "bin/gotestbds$(go env GOEXE)" .
 bin/gotestbds env up --name agent-1 --pack ./my_addon.mcaddon
 bin/gotestbds env exec --name agent-1 "scriptevent yourns:run {}"
 bin/gotestbds env list

@@ -1,5 +1,198 @@
 # AGENTS.md
 
+## Test an add-on in ten minutes
+
+For anyone with a pack or a `.mcaddon` who has never used this project. You need
+Git, [Go](https://go.dev/dl/) 1.26 and Node.js 22 or newer, on Linux or Windows. On
+Windows, use Git Bash. You need neither Minecraft nor an account.
+
+**1. Install.**
+
+```bash
+git clone -b dev https://github.com/JuanLuci/go-test-bds.git
+cd go-test-bds
+npm ci
+go build -o "bin/gotestbds$(go env GOEXE)" .
+```
+
+`npm ci` may warn that the install script of `esbuild` was not run. It works without it.
+
+**2. Start an environment:** a real server with a new world, the packs and a bot
+called `TestBot` that has joined. The first start also downloads the server from
+Mojang, under the [Minecraft EULA](https://www.minecraft.net/eula). It takes about
+330 MB in `~/.cache/gotestbds`, or `%LocalAppData%\gotestbds` on Windows.
+
+```bash
+bin/gotestbds env up --name try --pack testdata/example-pack
+bin/gotestbds env exec --name try "execute as TestBot at @s run setblock ~ ~3 ~ example:chest"
+bin/gotestbds env down --name try
+```
+
+`exec` prints what the server answered. An environment runs until `down`, so always
+end with it; `env list` shows what is left.
+
+**3. Run a first test.** [`testdata/first-test`](testdata/first-test) is a test pack to
+copy. `run.sh` starts an environment, runs the tests, prints the result and stops it. It
+takes the same flags as `env up`.
+
+```bash
+cp -r testdata/first-test ../my-tests
+bash ../my-tests/run.sh --pack testdata/example-pack
+```
+
+This takes about 15 seconds on Linux and 30 on Windows. A longer suite may take minutes,
+and `run.sh` gives up after five: if your commands are cut off sooner, run it in the
+background.
+
+Now make it yours: give the path of your add-on instead of `testdata/example-pack` (a
+pack folder, a folder of packs, or a `.mcpack`, `.mcaddon` or `.zip` file), and put two
+new UUIDs in `manifest.json`. In `main.ts`, change the names at the top, drop the tests
+that do not fit and write your own next to them:
+
+- **Act with the bot, then ask the server.** `main.ts` shows both: `use` clicks a block,
+  `runAction` moves items, and `itemsOf` reads what the server has in a block or a
+  player.
+- **`ctx.bot` has a method for most things a player does.** Each is described in
+  [`bot.ts`](scripts/bot.ts). `runAction(bot.player, name, parameters)` reaches the
+  rest; the names and parameters are in
+  [`types.ts`](scripts/__generated__/types.ts).
+- **Wait for a state, not for a time.** `assertEventually` fails the test when the state
+  never comes. `waitFor`, `sleep`, `seconds`, `ticks` and every `assert` function also
+  come from `go-test-bds`; [`index.ts`](scripts/index.ts) lists all of it.
+- **For a machine, or leaving and rejoining,** copy from
+  [`exampleSuite.ts`](scripts/e2e/exampleSuite.ts). It imports from `"../index"`, which
+  has to become `"go-test-bds"`.
+
+**4. Read a failure.** `run.sh` prints what the tests said and every error the server
+logged, and exits with 1 if a test failed or the run never finished:
+
+```
+[... ERROR] [Scripting] [go-test-bds example add-on] Unhandled promise rejection: TypeError: cannot read property 'here' of undefined at welcome (main.js:24:17)
+[... WARN] [Scripting] [tests]   FAIL using the block opens its form (15250ms) — action "waitForForm" timeout: timed out waiting for form: context deadline exceeded
+```
+
+- Start with the first `ERROR`. Here the add-on threw, and the test only saw that no
+  form came.
+- A failed test without an `ERROR` is about behaviour, for example
+  `form title: expected "Another title" but got "Example add-on"`.
+- `error TS...` comes before anything starts: the tests do not compile.
+- `{"error": ...}` means that the environment did not start. It names a bad pack, or
+  quotes the ends of the logs.
+- The whole story is in `logs/` next to `run.sh`: `bds.log` is the server's side,
+  `bot.log` the bot's.
+
+**5. Run it in GitHub Actions.** With the tests in `my-tests/` and the add-on in
+`my_addon/` of your repository, save this as `.github/workflows/addon.yml`:
+
+```yaml
+name: Test add-on
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git clone -b dev https://github.com/JuanLuci/go-test-bds.git "$RUNNER_TEMP/go-test-bds"
+          cd "$RUNNER_TEMP/go-test-bds"
+          npm ci
+          go build -o bin/gotestbds .
+          bash "$GITHUB_WORKSPACE/my-tests/run.sh" --pack "$GITHUB_WORKSPACE/my_addon"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs
+          path: my-tests/logs
+```
+
+**6. Let an agent play.** `gotestbds mcp` gives Claude Code, or any other MCP client,
+the environments and the bot as tools:
+
+```bash
+claude mcp add gotestbds -- "$PWD/bin/gotestbds" mcp
+```
+
+On Windows, write the whole path instead, from `C:\` to `gotestbds.exe`.
+
+An order that works, here with the example add-on:
+
+1. `start_environment` with the paths of the packs, then `read_log`: errors from
+   loading them are there.
+2. `run_command`, one at a time: `tp TestBot 0.5 200 0.5`,
+   `fill -4 199 -4 4 199 4 stone`, `tp TestBot 0.5 200 0.5` and
+   `setblock 2 200 0 example:chest`. This gives the bot flat ground in any world.
+3. `look_at_block` until it returns the new block, then `use_block`. It returns the
+   form or container that opened.
+4. `answer_form`, `move_items` and `get_inventory`. `place_block` places what the bot
+   holds, so `give` it the block first. `bot_action` does the rest, such as
+   `closeContainer`, which has to come before the next `use_block`.
+5. Ask the server what happened: `run_command` with `testforblock 2 200 0 example:chest`
+   or `testfor @a[hasitem={item=diamond,quantity=2}]`, and `read_log` from the last
+   cursor on.
+6. `stop_environment`.
+
+**7. Take pictures, if they matter.** Build the viewer once. It draws in a browser, so
+each one takes about 1 GB of memory and keeps the processor busy. The first start also
+downloads the vanilla textures.
+
+```bash
+cd viewer
+npm ci && npx playwright install chromium
+npm run build && npm run build:capture
+cd ..
+bash ../my-tests/run.sh --pack testdata/example-pack --viewer
+```
+
+`ctx.screenshot("name")` in a test then leaves a picture under `pictures/` next to
+`run.sh`, in a folder for the run and the test. The camera is behind the bot, which
+hides what it looks at: look past the block first.
+
+Over MCP, give `start_environment` `viewer: true`. `screenshot` returns the path of a
+file that goes with the environment, so look at it before you stop.
+
+### What trips people up
+
+The numbers are [issues](https://github.com/JuanLuci/go-test-bds/issues). Remove a line
+when its issue is closed.
+
+- **Success is not proof.** It means that the bot did its part. `interactWithBlock`
+  succeeds when nothing opened (#30), and `dropSelectedItem` before the server has
+  answered (#25). Assert on the server's side as well.
+- **Packs are copied at the start.** After a change, stop the environment and start it
+  again (#21). `run.sh` always starts a new one.
+- **Every world is new and random.** Build your own ground, or fix the world with
+  `--property level-seed=1`. A chest with a solid block on top does not open.
+- **Scripts answer later than commands.** The output of `scriptevent` is in the log
+  after the returned cursor. There is no tool for waiting yet (#50): `get_form` with
+  `waitMs` waits for a form, and for the rest read the log again.
+- **The client misses some inventory changes.** BDS does not tell it when a script
+  changes the player's items. `bot.getInventory()` in a test forces an update; the MCP
+  tool `get_inventory` does not, so check with `hasitem`.
+- **Moving items inside the inventory needs an open container** (#24). A single chest
+  is reported with 54 slots, but only 27 exist (#28).
+- **`navigateToBlock` stops at a step of one block** (#68), and takes every add-on
+  block for a full cube (#36). Walk on flat ground, or use `tp`.
+- **A dead or lost bot does not come back.** After a death (#57), or when every
+  instruction answers `unknown bot` although `botRunning` is `true` (#60), stop the
+  environment and start a new one.
+- **`runAction` and the control API ignore parameters they do not know** (#52):
+  `position` instead of `pos` means the block at 0, 0, 0. `bot_action` refuses them.
+- **An environment has one bot** (#20), so nothing between two players can be tested.
+- **Bundle the SDK from the clone that built the bot,** as `run.sh` does. The npm
+  package of the original project does not have the changes of this fork.
+
+### What a green run does not prove
+
+- **How it looks.** Nothing here is the real client, and the viewer only approximates
+  it. Check models, textures, animations, particles and menus in the game.
+- **How it plays.** Touch and controller input, sound and frame rate are not tested.
+- **That it works in a normal world.** Environments turn on Beta APIs and other
+  experiments, so an add-on that needs one without saying so passes here. They are also
+  creative and peaceful, unless you add `--property gamemode=survival`.
+- **That it works in another version.** One pinned server version is tested, unless you
+  add `--bds-version latest`.
+
 ## Learned User Preferences
 
 - This repo is an **SDK for everyone**, not a single-addon helper library. Anything

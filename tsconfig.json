@@ -22,6 +22,8 @@
     "noEmit": true,
     "removeComments": true,
     "resolveJsonModule": true,
+    // The first test imports the SDK by the name that an add-on uses.
+    "paths": { "go-test-bds": ["./scripts/index.ts"] },
 
     "preserveConstEnums": true,
     "allowSyntheticDefaultImports": true,
@@ -32,6 +34,10 @@
     "incremental": true,
     "tsBuildInfoFile": "./.tsbuildinfo"
   },
-  "include": ["scripts/**/*.ts", ".husky/scripts/*.ts"],
+  "include": [
+    "scripts/**/*.ts",
+    "testdata/first-test/main.ts",
+    ".husky/scripts/*.ts"
+  ],
   "exclude": ["viewer", "node_modules"]
 }

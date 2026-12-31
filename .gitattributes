@@ -2,3 +2,6 @@
 # Left to git's line-ending conversion, a checkout on Windows rewrites them and
 # every line "differs".
 *.jsonl -text
+
+# A shell script with Windows line endings does not run.
+*.sh text eol=lf
