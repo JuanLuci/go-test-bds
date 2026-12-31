@@ -58,6 +58,7 @@ func TestCustomBlocksAgainstBDS(t *testing.T) {
 	}
 	for _, hashed := range []bool{true, false} {
 		t.Run(fmt.Sprintf("hashes=%v", hashed), func(t *testing.T) {
+			t.Parallel()
 			testCustomBlocksAgainstBDS(t, dir, hashed)
 		})
 	}
@@ -74,7 +75,6 @@ func testCustomBlocksAgainstBDS(t *testing.T, dir string, hashed bool) {
 	}
 	runData(t, ctx, fleet, "BlockBot", "getState", nil, &state)
 
-	t.Logf("server log:\n%s", srv.tail(60))
 	cells := blockCells()
 	for i := range cells {
 		// Above the flat world's surface at -60. The gaps keep neighbours from
@@ -454,6 +454,9 @@ func startBDS(t *testing.T, src string, hashed bool) *bds {
 	if srv.waitFor(`Server started`, 0, 2*time.Minute) == "" {
 		t.Fatalf("server did not start\n%s", srv.tail(80))
 	}
+	if line := srv.waitFor(`\[Blocks\]`, 0, 0); line != "" {
+		t.Fatalf("the pack did not load cleanly: %s", line)
+	}
 	// Signaling starts listening slightly later than that line is printed.
 	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(100 * time.Millisecond) {
 		conn, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", srv.port))
@@ -474,7 +477,7 @@ func (s *bds) confirms(t *testing.T, c blockCell) bool {
 	from := len(s.lines)
 	s.mu.Unlock()
 	s.command(t, fmt.Sprintf("testforblock %d %d %d %s", c.pos[0], c.pos[1], c.pos[2], blockSpec(c)))
-	at := fmt.Sprintf(`block at %d, ?%d, ?%d\b|Syntax error`, c.pos[0], c.pos[1], c.pos[2])
+	at := fmt.Sprintf(`block at %d, ?%d, ?%d\b`, c.pos[0], c.pos[1], c.pos[2])
 	return strings.Contains(s.waitFor(at, from, 20*time.Second), "Successfully found")
 }
 
@@ -489,7 +492,7 @@ func (s *bds) command(t *testing.T, line string) {
 // lines of output, or "" on timeout.
 func (s *bds) waitFor(pattern string, from int, timeout time.Duration) string {
 	re := regexp.MustCompile(pattern)
-	for deadline := time.Now().Add(timeout); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(timeout); ; time.Sleep(10 * time.Millisecond) {
 		s.mu.Lock()
 		i := slices.IndexFunc(s.lines[from:], re.MatchString)
 		line := ""
@@ -497,11 +500,10 @@ func (s *bds) waitFor(pattern string, from int, timeout time.Duration) string {
 			line = s.lines[from+i]
 		}
 		s.mu.Unlock()
-		if line != "" {
+		if line != "" || time.Now().After(deadline) {
 			return line
 		}
 	}
-	return ""
 }
 
 func (s *bds) tail(n int) string {
