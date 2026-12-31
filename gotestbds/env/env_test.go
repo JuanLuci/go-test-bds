@@ -5,11 +5,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -112,13 +114,30 @@ func requireGone(t *testing.T, info Info) {
 		}
 	}
 	for _, port := range []int{info.Ports.Server, info.Ports.ServerV6, info.Ports.Control} {
-		if !portFree(port) {
-			t.Errorf("%s: port %d is still taken", info.Name, port)
+		if portServed(port) {
+			t.Errorf("%s: port %d is still served", info.Name, port)
 		}
 	}
 	if _, err := os.Stat(info.Dir); !os.IsNotExist(err) {
 		t.Errorf("%s: folder is still there: %v", info.Name, err)
 	}
+}
+
+// portServed reports whether a program still uses port. Binding its TCP side
+// would not tell: Linux holds the port of a closed BDS connection for a minute
+// after the server has exited.
+func portServed(port int) bool {
+	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
+	if conn, err := net.DialTimeout("tcp4", address, time.Second); err == nil {
+		_ = conn.Close()
+		return true
+	}
+	udp, err := net.ListenPacket("udp4", net.JoinHostPort("", strconv.Itoa(port)))
+	if err != nil {
+		return true
+	}
+	_ = udp.Close()
+	return false
 }
 
 func requireSeparate(t *testing.T, infos []Info) {
@@ -189,6 +208,9 @@ func TestFourEnvironmentsAtOnce(t *testing.T) {
 	left, err := s.List()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !portServed(infos[0].Ports.Control) {
+		t.Fatal("portServed misses a port in use")
 	}
 	if len(left) != 3 {
 		t.Fatalf("want 3 environments, got %+v", left)
