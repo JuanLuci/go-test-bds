@@ -57,6 +57,17 @@ func ownChildren() error { return nil }
 
 func askToExit(p *os.Process) error { return p.Signal(syscall.SIGTERM) }
 
+// bindLikeBDS makes a listener as strict as the one of BDS. For a minute after a
+// connection has closed, Linux gives its port only to a program that sets
+// SO_REUSEADDR. Go does, BDS does not, and then runs without its port.
+func bindLikeBDS(_, _ string, c syscall.RawConn) error {
+	var failed error
+	err := c.Control(func(fd uintptr) {
+		failed = unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_REUSEADDR, 0)
+	})
+	return errors.Join(err, failed)
+}
+
 func lockFile(f *os.File) error {
 	for {
 		if err := unix.Flock(int(f.Fd()), unix.LOCK_EX); !errors.Is(err, unix.EINTR) {

@@ -84,3 +84,30 @@ func TestZombieWithThreadsIsNotGone(t *testing.T) {
 		t.Fatal("gone, but its port is still served")
 	}
 }
+
+// Linux holds a port for a minute after its last connection. A server that gets
+// such a port starts, but nobody can join it.
+func TestPortOfAClosedConnectionIsNotFree(t *testing.T) {
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	client, err := net.Dial("tcp4", l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	server, err := l.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The side that closes first is the one that keeps its port.
+	_ = server.Close()
+	_, _ = client.Read(make([]byte, 1))
+	_ = client.Close()
+	_ = l.Close()
+	if port := l.Addr().(*net.TCPAddr).Port; portFree(port) {
+		t.Errorf("port %d was used a moment ago and counts as free", port)
+	}
+}

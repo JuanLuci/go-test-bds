@@ -133,6 +133,9 @@ func (sv *supervisor) run(ctx context.Context) error {
 	if err := watch.wait(starting, serverStarted, bds, "the server to start"); err != nil {
 		return err
 	}
+	if err := waitOpen(starting, info.Ports.Server, bds); err != nil {
+		return err
+	}
 
 	bot, err := sv.startBot()
 	if bot != nil {
@@ -203,7 +206,38 @@ func (sv *supervisor) createWorld(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return watch.wait(ctx, serverStarted, bds, "the first server boot")
+	if err := watch.wait(ctx, serverStarted, bds, "the first server boot"); err != nil {
+		return err
+	}
+	// No pack is in the world yet, so here a closed port cannot be a pack's fault.
+	return waitOpen(ctx, info.Ports.Server, bds)
+}
+
+// openPatience is how long a server that says it has started may take to open
+// its port. BDS opens it before it says so.
+const openPatience = 10 * time.Second
+
+// waitOpen waits until the server's port takes connections. BDS also writes
+// "Server started" when it could not open its port, and mentions no error.
+func waitOpen(ctx context.Context, port int, bds *child) error {
+	ctx, cancel := context.WithTimeout(ctx, openPatience)
+	defer cancel()
+	address := net.JoinHostPort(loopback, strconv.Itoa(port))
+	dialer := net.Dialer{Timeout: time.Second}
+	for {
+		conn, err := dialer.DialContext(ctx, "tcp4", address)
+		if err == nil {
+			return conn.Close()
+		}
+		select {
+		case <-bds.done:
+			return fmt.Errorf("waiting for the server's port: the server exited: %s", exitReason(bds))
+		case <-ctx.Done():
+			return fmt.Errorf("the server started without opening its port %d, so no bot can join. "+
+				"This is a fault of the environment, not of a pack: run env up again", port)
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 // startBDS starts the server and watches its output for the given patterns.

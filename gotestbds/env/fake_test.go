@@ -62,9 +62,12 @@ func fakeBDS() int {
 		}
 		return l
 	}
-	game := listen("tcp4", ":"+props["server-port"])
-	if game == nil {
-		return 1
+	// BDS starts without its port when it cannot have it, and says nothing.
+	var game net.Listener
+	if props["fake-port"] == "" {
+		if game = listen("tcp4", ":"+props["server-port"]); game == nil {
+			return 1
+		}
 	}
 	if props["enable-lan-visibility"] == "true" && listen("tcp4", ":19132") == nil {
 		return 1
@@ -84,13 +87,23 @@ func fakeBDS() int {
 	}
 	fmt.Println("[INFO] Server started.")
 	go func() {
+		if props["fake-port"] == "closed" {
+			return
+		}
+		if game == nil {
+			time.Sleep(time.Second)
+			game = listen("tcp4", ":"+props["server-port"])
+		}
 		for {
 			conn, err := game.Accept()
 			if err != nil {
 				return
 			}
 			go func() {
-				name, _ := bufio.NewReader(conn).ReadString('\n')
+				name, err := bufio.NewReader(conn).ReadString('\n')
+				if err != nil {
+					return // only looked whether the port is open
+				}
 				fmt.Printf("[INFO] Player Spawned: %s xuid: , pfid: 0\n", strings.TrimSpace(name))
 			}()
 		}

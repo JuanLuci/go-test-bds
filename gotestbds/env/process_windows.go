@@ -78,3 +78,6 @@ func askToExit(p *os.Process) error { return p.Kill() }
 func lockFile(f *os.File) error {
 	return windows.LockFileEx(windows.Handle(f.Fd()), windows.LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &windows.Overlapped{})
 }
+
+// bindLikeBDS has nothing to change: Go leaves the options of a listener alone here.
+func bindLikeBDS(string, string, syscall.RawConn) error { return nil }

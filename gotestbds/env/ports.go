@@ -1,6 +1,7 @@
 package env
 
 import (
+	"context"
 	"fmt"
 	"math/rand/v2"
 	"net"
@@ -58,7 +59,9 @@ func portFree(port int) bool {
 
 func canBind(family, host string, port int) bool {
 	address := net.JoinHostPort(host, strconv.Itoa(port))
-	tcp, err := net.Listen("tcp"+family, address)
+	// The way Go listens by itself also gets a port that BDS cannot have.
+	like := net.ListenConfig{Control: bindLikeBDS}
+	tcp, err := like.Listen(context.Background(), "tcp"+family, address)
 	if err != nil {
 		return false
 	}
