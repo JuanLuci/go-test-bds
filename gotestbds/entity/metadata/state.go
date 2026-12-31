@@ -1,12 +1,17 @@
 package metadata
 
 import (
+	"maps"
+
 	"github.com/df-mc/dragonfly/server/block/cube"
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
 )
 
 // State is the state of the entity on the server side.
 type State struct {
+	// received holds every value the server sent so far.
+	received protocol.EntityMetadata
+
 	sneaking, sprinting, swimming, crawling, gliding, immobile, usingItem, hasCollision bool
 	nameTag                                                                             string
 	interactText                                                                        string
@@ -174,10 +179,13 @@ func (s *State) Decode(meta protocol.EntityMetadata) {
 	if meta == nil {
 		return
 	}
-	// for some reason BDS can send empty metadata.
-	if _, found := meta[protocol.EntityDataKeyFlags]; !found {
-		meta[protocol.EntityDataKeyFlags] = int64(0)
+	if s.received == nil {
+		// BDS can send metadata without flags.
+		s.received = protocol.EntityMetadata{protocol.EntityDataKeyFlags: int64(0)}
 	}
+	// An update has only what changed.
+	maps.Copy(s.received, meta)
+	meta = s.received
 	s.sneaking = meta.Flag(protocol.EntityDataKeyFlags, protocol.EntityDataFlagSneaking)
 	s.sprinting = meta.Flag(protocol.EntityDataKeyFlags, protocol.EntityDataFlagSprinting)
 	s.swimming = meta.Flag(protocol.EntityDataKeyFlags, protocol.EntityDataFlagSwimming)
@@ -195,7 +203,6 @@ func (s *State) Decode(meta protocol.EntityMetadata) {
 	}
 	s.box = box(meta)
 
-	s.hasVariant, s.hasMarkVariant, s.hasScale = false, false, false
 	if v, ok := meta[protocol.EntityDataKeyVariant]; ok {
 		s.variant = asInt32(v)
 		s.hasVariant = true
