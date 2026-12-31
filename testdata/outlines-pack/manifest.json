@@ -1,0 +1,20 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "go-test-bds outlines",
+    "description": "Measures which part of every vanilla block a ray can hit",
+    "uuid": "1d2a4f6c-0b8e-4c39-8a57-5e90c7b3d421",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 26, 70]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "9c41b7e0-63fd-4f0a-b2a8-27d1e8f5a632",
+      "version": [1, 0, 0],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [{ "module_name": "@minecraft/server", "version": "beta" }]
+}

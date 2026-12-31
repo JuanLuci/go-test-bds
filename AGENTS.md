@@ -235,6 +235,14 @@ when its issue is closed.
   block when it is due, and then the next block that appears there, until
   `AbortBreak`. So every break ends with one. With a tool whose speed the bot does not
   know, the block is gone before the bot expects it.
+- A click hits the outline of a block, which is not what the block collides with: a
+  plant, a lever or a sign has an outline and no collision. `world.Outline` has it, from
+  `gotestbds/world/outlines.json`. After a Bedrock update, make that file again: run
+  `gotestbds env up --name outlines --pack testdata/outlines-pack`, then
+  `gotestbds env exec --name outlines "scriptevent outlines:run 0"`, and give the
+  `bds.log` to `go run ./cmd/outlines`. It takes ten minutes. Some blocks crash the
+  server; go on in a new environment after the last `INDEX` in the log, and pass the
+  logs together.
 - `StartJumping` and `SneakDown` in `PlayerAuthInput` move the player. Scripts hear of
   the buttons (`playerButtonInput`, `inputInfo`) only through the `...Raw` flags.
 - A sub-chunk request answered `SubChunkResultSuccessAllAir` carries **no

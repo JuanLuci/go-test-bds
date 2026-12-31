@@ -113,7 +113,7 @@ func (a *Actor) targetedBlock() (cube.Pos, w.Block, bool) {
 func (a *Actor) blockHit() (mgl64.Vec3, cube.Pos, w.Block, bool) {
 	eye := a.EyePos()
 	bl, pos, _, _ := posFromRotation(6, a.Rotation(), eye, a.world)
-	hit, ok := trace.BlockIntercept(pos, a.world, bl, eye, eye.Add(a.Rotation().Vec3().Mul(blockReach)))
+	hit, ok := a.world.OutlineIntercept(pos, bl, eye, eye.Add(a.Rotation().Vec3().Mul(blockReach)))
 	if !ok {
 		return mgl64.Vec3{}, pos, bl, false
 	}
